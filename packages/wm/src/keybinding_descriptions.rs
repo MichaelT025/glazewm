@@ -195,6 +195,9 @@ fn command_description(command: &InvokeCommand) -> String {
       shell_exec_description(&command.join(" "))
     }
     InvokeCommand::Size(args) => size_description(args),
+    InvokeCommand::Swap { direction } => {
+      format!("Swap window {}", direction_label(direction))
+    }
     InvokeCommand::ToggleFloating { .. } => "Toggle floating".to_string(),
     InvokeCommand::ToggleFullscreen { .. } => {
       "Toggle fullscreen".to_string()
@@ -541,6 +544,7 @@ fn command_section(command: &InvokeCommand) -> SectionKind {
     | InvokeCommand::ToggleFullscreen { .. }
     | InvokeCommand::ToggleMinimized
     | InvokeCommand::ToggleTiling
+    | InvokeCommand::Swap { .. }
     | InvokeCommand::WmCycleFocus { .. } => SectionKind::Windows,
   }
 }

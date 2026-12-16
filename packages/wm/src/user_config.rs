@@ -57,6 +57,20 @@ impl UserConfig {
     })
   }
 
+  /// Creates an instance of `UserConfig` from the sample config.
+  #[cfg(test)]
+  pub fn mock() -> Self {
+    let value = serde_yaml::from_str::<ParsedConfig>(SAMPLE_CONFIG)
+      .expect("Sample config is valid.");
+
+    Self {
+      path: PathBuf::new(),
+      window_rules_by_event: Self::window_rules_by_event(&value),
+      value,
+      value_str: SAMPLE_CONFIG.to_string(),
+    }
+  }
+
   /// Reads and validates the user config from the given path.
   ///
   /// Creates a new config file from sample if it doesn't exist.

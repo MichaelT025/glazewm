@@ -102,6 +102,13 @@ window_behavior:
   # Allowed values: 'tiling', 'floating'.
   initial_state: 'tiling'
 
+  # How the position of new tiling windows is decided.
+  # - 'manual': Add new windows next to the focused window in the current
+  #   tiling direction. Change the direction with `toggle-tiling-direction`.
+  # - 'dwindle': Split the focused window in half along its longest side.
+  #   `toggle-tiling-direction` turns the split that the window is part of.
+  tiling_layout: 'manual'
+
   # Sets the default options for when a new window is created. This also
   # changes the defaults for when the state change commands, like
   # `set-floating`, are used without any flags.

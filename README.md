@@ -375,7 +375,7 @@ Right-click the GlazeWM icon in the system tray and select "Run on system startu
 
 You can create custom layouts by changing the tiling direction with `alt+v`. This changes where the next window is placed _in relation to the current window_. If the current window's direction is horizontal, the new window will be placed to the right of it. If it is vertical, it will be placed below it. This also applies when moving windows; the tiling direction of the stationary window will affect where the moved window will be placed.
 
-Community-made scripts like [Dutch-Raptor/GAT-GWM](https://github.com/Dutch-Raptor/GAT-GWM) and [burgr033/GlazeWM-autotiling-python](https://github.com/burgr033/GlazeWM-autotiling-python) can be used to automatically change the tiling direction. Native support for automatic layouts isn't _currently_ supported.
+To have new windows automatically split the focused window along its longest side, set `window_behavior.tiling_layout` to `dwindle`. In this layout, use `swap --direction <left|right|up|down>` rather than `move` to rearrange windows without changing the layout.
 
 **Q: How do I create a rule for `<insert application>`?**
 

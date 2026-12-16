@@ -3,7 +3,7 @@ use wm_common::{VecDequeExt, WmEvent};
 
 use super::{
   attach_container, detach_container, flatten_child_split_containers,
-  set_focused_descendant,
+  flatten_split_container, set_focused_descendant,
 };
 use crate::{models::Container, traits::CommonGetters, wm_state::WmState};
 
@@ -124,7 +124,7 @@ pub fn move_container_within_tree(
   // For example, in the layout V[1 H[2]] where container 1 is moved down
   // to become V[H[1 2]], this will then need to be flattened to V[1 2].
   for ancestor in ancestors.iter().rev() {
-    flatten_child_split_containers(ancestor)?;
+    flatten_child_split_containers(ancestor, state.tiling_layout)?;
   }
 
   if container_to_move.has_focus(None) {
@@ -151,6 +151,21 @@ fn move_to_lowest_common_ancestor(
     })
     .map(|ancestor| ancestor.focus_index())
     .context("Failed to get focus index of container's ancestor.")?;
+
+  // Flatten split containers that would be left empty. If the container is
+  // the only descendant of the common ancestor, then it's already in the
+  // right place afterwards. Detaching it would flatten the ancestor too.
+  while let Some(split_parent) = container_to_move
+    .parent()
+    .and_then(|parent| parent.as_split().cloned())
+    .filter(|split_parent| split_parent.child_count() == 1)
+  {
+    if *lowest_common_ancestor == split_parent.clone().into() {
+      return Ok(());
+    }
+
+    flatten_split_container(split_parent)?;
+  }
 
   detach_container(container_to_move.clone())?;
 

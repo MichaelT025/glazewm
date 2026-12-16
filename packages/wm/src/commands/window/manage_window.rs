@@ -1,11 +1,16 @@
 use anyhow::Context;
 use tracing::info;
-use wm_common::{try_warn, WindowRuleEvent, WindowState, WmEvent};
+use wm_common::{
+  try_warn, TilingLayout, WindowRuleEvent, WindowState, WmEvent,
+};
 use wm_platform::{NativeWindow, RectDelta};
 
 use crate::{
   commands::{
-    container::{attach_container, set_focused_descendant},
+    container::{
+      attach_container, longest_side_direction, set_focused_descendant,
+      split_in_half, SplitHalf,
+    },
     window::run_window_rules,
   },
   models::{
@@ -172,8 +177,20 @@ fn create_window(
   // Attach the new window as the first child of the target parent (if
   // provided), otherwise, add as a sibling of the focused container.
   let (target_parent, target_index) = match target_parent {
+    // The dwindle layout always adds tiling windows next to another
+    // window.
+    Some(parent)
+      if window_state == WindowState::Tiling
+        && state.tiling_layout == TilingLayout::Dwindle =>
+    {
+      insertion_target(&window_state, parent, state)?
+    }
     Some(parent) => (parent, 0),
-    None => insertion_target(&window_state, state)?,
+    None => insertion_target(
+      &window_state,
+      state.focused_container().context("No focused container.")?,
+      state,
+    )?,
   };
 
   let target_workspace =
@@ -323,14 +340,15 @@ fn window_state_to_create(
 ///      tiling window found.
 ///   3. If no tiling windows exist, append to the workspace.
 ///
+/// In the dwindle layout, the tiling window from rules 1 and 2 is split in
+/// half to make space for the new window.
+///
 /// Returns tuple of (parent container, insertion index).
 fn insertion_target(
   window_state: &WindowState,
+  focused_container: Container,
   state: &WmState,
 ) -> anyhow::Result<(Container, usize)> {
-  let focused_container =
-    state.focused_container().context("No focused container.")?;
-
   let focused_workspace =
     focused_container.workspace().context("No workspace.")?;
 
@@ -345,6 +363,16 @@ fn insertion_target(
     };
 
     if let Some(sibling) = sibling {
+      if state.tiling_layout == TilingLayout::Dwindle {
+        let sibling = sibling.as_tiling_container()?;
+
+        return split_in_half(
+          &sibling,
+          longest_side_direction(&sibling)?,
+          SplitHalf::Second,
+        );
+      }
+
       return Ok((
         sibling.parent().context("No parent.")?,
         sibling.index() + 1,

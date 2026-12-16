@@ -1,5 +1,5 @@
 use anyhow::Context;
-use wm_common::{TilingDirection, WmEvent};
+use wm_common::{TilingDirection, TilingLayout, WmEvent};
 
 use super::{flatten_split_container, wrap_in_split_container};
 use crate::{
@@ -9,12 +9,28 @@ use crate::{
   wm_state::WmState,
 };
 
+/// Changes the tiling direction of a window or workspace.
+///
+/// In the dwindle layout, this turns the split that the window is part of.
+/// Otherwise, it determines where the next tiling window will be added.
 pub fn toggle_tiling_direction(
   container: Container,
   state: &mut WmState,
   config: &UserConfig,
 ) -> anyhow::Result<()> {
   let direction_container = match container {
+    Container::TilingWindow(tiling_window)
+      if state.tiling_layout == TilingLayout::Dwindle =>
+    {
+      let split = nearest_split(&tiling_window)?;
+      split.set_tiling_direction(split.tiling_direction().inverse());
+
+      state
+        .pending_sync
+        .queue_containers_to_redraw(split.tiling_children());
+
+      Ok(split)
+    }
     Container::TilingWindow(tiling_window) => {
       toggle_window_direction(tiling_window, config)
     }
@@ -34,6 +50,21 @@ pub fn toggle_tiling_direction(
   });
 
   Ok(())
+}
+
+/// Gets the closest ancestor that contains more than one tiling container.
+///
+/// Defaults to the workspace if the window is the only one.
+fn nearest_split(
+  tiling_window: &TilingWindow,
+) -> anyhow::Result<DirectionContainer> {
+  tiling_window
+    .ancestors()
+    .filter_map(|ancestor| ancestor.as_direction_container().ok())
+    .find(|ancestor| {
+      ancestor.is_workspace() || ancestor.tiling_children().count() > 1
+    })
+    .context("No direction container.")
 }
 
 fn toggle_window_direction(
@@ -86,9 +117,16 @@ pub fn set_tiling_direction(
   config: &UserConfig,
   tiling_direction: &TilingDirection,
 ) -> anyhow::Result<()> {
-  let direction_container = container
-    .direction_container()
-    .context("No direction container.")?;
+  let direction_container = match &container {
+    Container::TilingWindow(tiling_window)
+      if state.tiling_layout == TilingLayout::Dwindle =>
+    {
+      nearest_split(tiling_window)?
+    }
+    _ => container
+      .direction_container()
+      .context("No direction container.")?,
+  };
 
   if direction_container.tiling_direction() == *tiling_direction {
     Ok(())

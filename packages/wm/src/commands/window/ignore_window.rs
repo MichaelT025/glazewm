@@ -15,8 +15,9 @@ pub fn ignore_window(
   window: WindowContainer,
   state: &mut WmState,
 ) -> anyhow::Result<()> {
-  // Create iterator of parent, grandparent, and great-grandparent.
-  let ancestors = window.ancestors().take(3).collect::<Vec<_>>();
+  // Get all ancestors, since any number of parent split containers can get
+  // flattened below.
+  let ancestors = window.ancestors().collect::<Vec<_>>();
 
   state.ignored_windows.push(window.native().clone());
   detach_container(window.clone().into())?;
@@ -25,7 +26,7 @@ pub fn ignore_window(
   // For example, in the layout V[1 H[2]] where container 1 is detached to
   // become V[H[2]], this will then need to be flattened to V[2].
   for ancestor in ancestors.iter().rev() {
-    flatten_child_split_containers(ancestor)?;
+    flatten_child_split_containers(ancestor, state.tiling_layout)?;
   }
 
   // Sibling containers need to be redrawn if the window was tiling.

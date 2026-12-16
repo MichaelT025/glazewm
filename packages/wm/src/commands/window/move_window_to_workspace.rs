@@ -1,10 +1,13 @@
 use anyhow::Context;
 use tracing::info;
-use wm_common::WindowState;
+use wm_common::{TilingLayout, WindowState};
 
 use crate::{
   commands::{
-    container::{move_container_within_tree, set_focused_descendant},
+    container::{
+      longest_side_direction, move_container_within_tree,
+      set_focused_descendant, split_in_half, SplitHalf,
+    },
     workspace::activate_workspace,
   },
   models::{WindowContainer, WorkspaceTarget},
@@ -91,10 +94,25 @@ pub fn move_window_to_workspace(
     match (window.is_tiling_window(), insertion_sibling.is_some()) {
       (true, true) => {
         if let Some(insertion_sibling) = insertion_sibling {
+          let (target_parent, target_index) = match state.tiling_layout {
+            TilingLayout::Manual => (
+              insertion_sibling.parent().context("No parent.")?,
+              insertion_sibling.index() + 1,
+            ),
+            TilingLayout::Dwindle => {
+              let sibling = insertion_sibling.as_tiling_container()?;
+              split_in_half(
+                &sibling,
+                longest_side_direction(&sibling)?,
+                SplitHalf::Second,
+              )?
+            }
+          };
+
           move_container_within_tree(
             &window.clone().into(),
-            &insertion_sibling.clone().parent().context("No parent.")?,
-            insertion_sibling.index() + 1,
+            &target_parent,
+            target_index,
             state,
           )?;
         }

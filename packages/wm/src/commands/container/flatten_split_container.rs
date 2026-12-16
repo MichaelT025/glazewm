@@ -3,7 +3,7 @@ use std::collections::VecDeque;
 use anyhow::Context;
 
 use crate::{
-  models::SplitContainer,
+  models::{Container, SplitContainer},
   traits::{CommonGetters, TilingSizeGetters},
 };
 
@@ -61,6 +61,22 @@ pub fn flatten_split_container(
 
   *split_container.borrow_parent_mut() = None;
   *split_container.borrow_children_mut() = VecDeque::new();
+
+  Ok(())
+}
+
+/// Flattens the parent split containers that only contain the given
+/// container. There can be several in layouts like V[H[1]].
+pub fn flatten_single_child_parents(
+  container: &Container,
+) -> anyhow::Result<()> {
+  while let Some(split_parent) = container
+    .parent()
+    .and_then(|parent| parent.as_split().cloned())
+    .filter(|split_parent| split_parent.child_count() == 1)
+  {
+    flatten_split_container(split_parent)?;
+  }
 
   Ok(())
 }

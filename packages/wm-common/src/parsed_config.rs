@@ -178,6 +178,25 @@ pub struct WindowBehaviorConfig {
   /// changes the defaults for when the state change commands, like
   /// `set_floating`, are used without any flags.
   pub state_defaults: WindowStateDefaultsConfig,
+
+  /// How the position of new tiling windows is decided.
+  pub tiling_layout: TilingLayout,
+}
+
+#[derive(
+  Clone, Copy, Debug, Default, Deserialize, PartialEq, Serialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum TilingLayout {
+  /// New windows are added next to the focused window in the current
+  /// tiling direction. All windows in a row/column share its space
+  /// equally.
+  #[default]
+  Manual,
+
+  /// New windows take up half of the focused window, which is split along
+  /// its longest side.
+  Dwindle,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]

@@ -4,7 +4,9 @@ use anyhow::Context;
 use tokio::sync::mpsc::{self};
 use tracing::warn;
 use uuid::Uuid;
-use wm_common::{BindingModeConfig, HideCorner, WindowState, WmEvent};
+use wm_common::{
+  BindingModeConfig, HideCorner, TilingLayout, WindowState, WmEvent,
+};
 use wm_platform::{
   Direction, Dispatcher, Display, KeybindingViewer, NativeWindow, Point,
   Rect,
@@ -65,6 +67,9 @@ pub struct WmState {
   /// `ignore` command.
   pub ignored_windows: Vec<NativeWindow>,
 
+  /// Layout from the user config for placing tiling windows.
+  pub tiling_layout: TilingLayout,
+
   /// Whether the WM is paused.
   pub is_paused: bool,
 
@@ -97,6 +102,7 @@ impl WmState {
       binding_modes: Vec::new(),
       keybinding_viewer: KeybindingViewer::new(),
       ignored_windows: Vec::new(),
+      tiling_layout: TilingLayout::default(),
       is_paused: false,
       is_focus_synced: false,
       has_initialized: false,
@@ -111,6 +117,8 @@ impl WmState {
     &mut self,
     config: &mut UserConfig,
   ) -> anyhow::Result<()> {
+    self.tiling_layout = config.value.window_behavior.tiling_layout;
+
     // Get the originally focused window when the WM was started.
     let focused_window = self.dispatcher.focused_window().ok();
 

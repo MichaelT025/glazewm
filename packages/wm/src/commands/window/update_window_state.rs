@@ -1,10 +1,12 @@
 use anyhow::Context;
 use tracing::{info, warn};
-use wm_common::WindowState;
+use wm_common::{TilingLayout, WindowState};
 
 use crate::{
   commands::container::{
-    move_container_within_tree, replace_container, resize_tiling_container,
+    flatten_single_child_parents, longest_side_direction,
+    move_container_within_tree, replace_container,
+    resize_tiling_container, split_in_half, SplitHalf,
   },
   models::{Container, InsertionTarget, WindowContainer},
   traits::{CommonGetters, TilingSizeGetters, WindowGetters},
@@ -56,29 +58,44 @@ fn set_tiling(
         .target_parent
         .workspace()
         .is_some_and(|workspace| workspace.is_displayed())
+        // In the dwindle layout, the previous position is only free if no
+        // other window has been opened there.
+        && (state.tiling_layout == TilingLayout::Manual
+          || insertion_target.target_parent.tiling_children().count()
+            == insertion_target.prev_sibling_count)
     });
 
   // Get the position in the tree to insert the new tiling window. This
   // will be the window's previous tiling position if it has one, or
   // instead beside the last focused tiling window in the workspace.
-  let (target_parent, target_index) = insertion_target
-    .as_ref()
-    .map(|insertion_target| {
+  let (target_parent, target_index) =
+    if let Some(insertion_target) = &insertion_target {
       (
         insertion_target.target_parent.clone(),
         insertion_target.target_index,
       )
-    })
-    // Fallback to the last focused tiling window within the workspace.
-    .or_else(|| {
-      let focused_window = workspace
-        .descendant_focus_order()
-        .find(Container::is_tiling_window)?;
-
-      Some((focused_window.parent()?, focused_window.index() + 1))
-    })
-    // Default to inserting at the end of the workspace.
-    .unwrap_or((workspace.clone().into(), workspace.child_count()));
+    } else if let Some(sibling) = workspace
+      .descendant_focus_order()
+      .find(Container::is_tiling_window)
+    {
+      // Fallback to the last focused tiling window within the workspace.
+      match state.tiling_layout {
+        TilingLayout::Manual => {
+          (sibling.parent().context("No parent.")?, sibling.index() + 1)
+        }
+        TilingLayout::Dwindle => {
+          let sibling = sibling.as_tiling_container()?;
+          split_in_half(
+            &sibling,
+            longest_side_direction(&sibling)?,
+            SplitHalf::Second,
+          )?
+        }
+      }
+    } else {
+      // Default to inserting at the end of the workspace.
+      (workspace.clone().into(), workspace.child_count())
+    };
 
   let tiling_window = window.to_tiling(config.value.gaps.clone());
 
@@ -110,7 +127,11 @@ fn set_tiling(
 
   state
     .pending_sync
-    .queue_containers_to_redraw(target_parent.tiling_children())
+    .queue_containers_to_redraw(match state.tiling_layout {
+      TilingLayout::Manual => target_parent.tiling_children(),
+      // The target parent might've been flattened.
+      TilingLayout::Dwindle => workspace.tiling_children(),
+    })
     .queue_workspace_to_reorder(workspace);
 
   Ok(tiling_window.into())
@@ -167,16 +188,19 @@ fn set_non_tiling(
       let non_tiling_window = window.to_non_tiling(
         target_state.clone(),
         Some(InsertionTarget {
-          target_parent: parent.clone(),
+          target_parent: parent,
           target_index: window.index(),
           prev_tiling_size: window.tiling_size(),
           prev_sibling_count: window.tiling_siblings().count(),
         }),
       );
 
+      // Flatten split containers that would otherwise be left empty.
+      flatten_single_child_parents(&window.clone().into())?;
+
       // Non-tiling windows should always be direct children of the
       // workspace.
-      if parent != workspace.clone().into() {
+      if window.parent() != Some(workspace.clone().into()) {
         move_container_within_tree(
           &window.clone().into(),
           &workspace.clone().into(),
