@@ -4,9 +4,9 @@ use wm_common::{TilingLayout, WindowState};
 
 use crate::{
   commands::container::{
-    flatten_single_child_parents, longest_side_direction,
+    flatten_single_child_parents, insertion_target_beside,
     move_container_within_tree, replace_container,
-    resize_tiling_container, split_in_half, SplitHalf,
+    resize_tiling_container,
   },
   models::{Container, InsertionTarget, WindowContainer},
   traits::{CommonGetters, TilingSizeGetters, WindowGetters},
@@ -79,19 +79,10 @@ fn set_tiling(
       .find(Container::is_tiling_window)
     {
       // Fallback to the last focused tiling window within the workspace.
-      match state.tiling_layout {
-        TilingLayout::Manual => {
-          (sibling.parent().context("No parent.")?, sibling.index() + 1)
-        }
-        TilingLayout::Dwindle => {
-          let sibling = sibling.as_tiling_container()?;
-          split_in_half(
-            &sibling,
-            longest_side_direction(&sibling)?,
-            SplitHalf::Second,
-          )?
-        }
-      }
+      insertion_target_beside(
+        &sibling.as_tiling_container()?,
+        state.tiling_layout,
+      )?
     } else {
       // Default to inserting at the end of the workspace.
       (workspace.clone().into(), workspace.child_count())

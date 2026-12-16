@@ -5,9 +5,9 @@ use wm_platform::{Direction, Rect};
 use crate::{
   commands::container::{
     flatten_child_split_containers, flatten_split_container,
-    longest_side_direction, move_container_within_tree,
-    resize_tiling_container, set_focused_descendant, split_in_half,
-    wrap_in_split_container, SplitHalf,
+    insertion_target_beside, move_container_within_tree,
+    resize_tiling_container, set_focused_descendant,
+    wrap_in_split_container,
   },
   models::{
     DirectionContainer, Monitor, NonTilingWindow, SplitContainer,
@@ -251,12 +251,7 @@ pub fn move_to_workspace_in_direction(
 
     let (target_parent, target_index) = match insertion_sibling {
       Some(sibling) => {
-        let sibling = sibling.into();
-        split_in_half(
-          &sibling,
-          longest_side_direction(&sibling)?,
-          SplitHalf::Second,
-        )?
+        insertion_target_beside(&sibling.into(), state.tiling_layout)?
       }
       None => (
         target_workspace.clone().into(),

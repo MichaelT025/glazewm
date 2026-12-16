@@ -1,5 +1,5 @@
 use anyhow::Context;
-use wm_common::TilingDirection;
+use wm_common::{TilingDirection, TilingLayout};
 
 use super::wrap_in_split_container;
 use crate::{
@@ -61,16 +61,28 @@ pub fn split_in_half(
   Ok((split_container.into(), offset))
 }
 
-/// Gets the tiling direction that splits a container along its longest
-/// side.
-pub fn longest_side_direction(
-  container: &TilingContainer,
-) -> anyhow::Result<TilingDirection> {
-  let rect = container.to_rect()?;
+/// Gets where to insert a new tiling window that opens beside an existing
+/// one.
+///
+/// Returns a tuple of the parent and index to insert the new window at.
+pub fn insertion_target_beside(
+  sibling: &TilingContainer,
+  tiling_layout: TilingLayout,
+) -> anyhow::Result<(Container, usize)> {
+  match tiling_layout {
+    TilingLayout::Manual => {
+      Ok((sibling.parent().context("No parent.")?, sibling.index() + 1))
+    }
+    TilingLayout::Dwindle => {
+      let rect = sibling.to_rect()?;
 
-  Ok(if rect.width() > rect.height() {
-    TilingDirection::Horizontal
-  } else {
-    TilingDirection::Vertical
-  })
+      let tiling_direction = if rect.width() > rect.height() {
+        TilingDirection::Horizontal
+      } else {
+        TilingDirection::Vertical
+      };
+
+      split_in_half(sibling, tiling_direction, SplitHalf::Second)
+    }
+  }
 }

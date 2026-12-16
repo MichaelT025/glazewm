@@ -8,8 +8,7 @@ use wm_platform::{NativeWindow, RectDelta};
 use crate::{
   commands::{
     container::{
-      attach_container, longest_side_direction, set_focused_descendant,
-      split_in_half, SplitHalf,
+      attach_container, insertion_target_beside, set_focused_descendant,
     },
     window::run_window_rules,
   },
@@ -363,20 +362,10 @@ fn insertion_target(
     };
 
     if let Some(sibling) = sibling {
-      if state.tiling_layout == TilingLayout::Dwindle {
-        let sibling = sibling.as_tiling_container()?;
-
-        return split_in_half(
-          &sibling,
-          longest_side_direction(&sibling)?,
-          SplitHalf::Second,
-        );
-      }
-
-      return Ok((
-        sibling.parent().context("No parent.")?,
-        sibling.index() + 1,
-      ));
+      return insertion_target_beside(
+        &sibling.as_tiling_container()?,
+        state.tiling_layout,
+      );
     }
   }
 

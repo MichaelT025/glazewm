@@ -8,8 +8,8 @@ use wm_common::{
 use wm_platform::{Direction, Dispatcher, LengthValue};
 
 use super::{
-  attach_container, longest_side_direction, set_focused_descendant,
-  split_in_half, toggle_tiling_direction, SplitHalf,
+  attach_container, insertion_target_beside, set_focused_descendant,
+  toggle_tiling_direction,
 };
 use crate::{
   commands::window::{
@@ -84,12 +84,9 @@ impl TestWm {
       .find_map(|container| container.as_tiling_container().ok());
 
     let (parent, index) = match sibling {
-      Some(sibling) => split_in_half(
-        &sibling,
-        longest_side_direction(&sibling).unwrap(),
-        SplitHalf::Second,
-      )
-      .unwrap(),
+      Some(sibling) => {
+        insertion_target_beside(&sibling, TilingLayout::Dwindle).unwrap()
+      }
       None => (self.workspace.clone().into(), 0),
     };
 
