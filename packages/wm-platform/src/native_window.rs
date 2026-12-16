@@ -178,6 +178,17 @@ pub trait NativeWindowWindowsExt {
   /// This method is only available on Windows.
   fn shadow_borders(&self) -> crate::Result<RectDelta>;
 
+  /// Gets the frame that the window has when it's not minimized or
+  /// maximized.
+  ///
+  /// Unlike [`NativeWindow::frame`], this is still the window's actual
+  /// size while it's minimized.
+  ///
+  /// # Platform-specific
+  ///
+  /// This method is only available on Windows.
+  fn restored_frame(&self) -> crate::Result<Rect>;
+
   /// Whether the window has an owner window.
   ///
   /// # Platform-specific
@@ -345,6 +356,10 @@ impl NativeWindowWindowsExt for NativeWindow {
 
   fn shadow_borders(&self) -> crate::Result<RectDelta> {
     self.inner.shadow_borders()
+  }
+
+  fn restored_frame(&self) -> crate::Result<Rect> {
+    self.inner.restored_frame()
   }
 
   fn has_owner_window(&self) -> bool {

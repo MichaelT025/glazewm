@@ -191,12 +191,22 @@ fn create_window(
   // the center of the workspace.
   let is_same_workspace = nearest_workspace.id() == target_workspace.id();
   let floating_placement = {
-    let placement = if !is_same_workspace || prefers_centered {
-      native_properties
-        .frame
-        .translate_to_center(&target_workspace.to_rect()?)
+    // Minimized windows have a tiny placeholder frame on Windows (e.g.
+    // 61x28), so use the frame that the window will be restored to.
+    #[cfg(target_os = "windows")]
+    let initial_frame = if native_properties.is_minimized {
+      use wm_platform::NativeWindowWindowsExt;
+      native_window.restored_frame()?
     } else {
       native_properties.frame.clone()
+    };
+    #[cfg(not(target_os = "windows"))]
+    let initial_frame = native_properties.frame.clone();
+
+    let placement = if !is_same_workspace || prefers_centered {
+      initial_frame.translate_to_center(&target_workspace.to_rect()?)
+    } else {
+      initial_frame
     };
 
     // Clamp the window size to be within the workspace's outer gaps. 10px
