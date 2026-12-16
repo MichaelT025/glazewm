@@ -93,11 +93,19 @@ impl WindowManager {
             self.state.is_paused,
           )
           .find(|kb_config| {
-            kb_config.bindings.contains(&keybinding_event.0)
+            kb_config.bindings.contains(&keybinding_event.keybinding)
           })
           .map(|kb_config| kb_config.commands.clone());
 
-        if let Some(commands) = commands {
+        if let Some(mut commands) = commands {
+          // Holding down the keybinding would otherwise open and close the
+          // keybinding viewer repeatedly.
+          if keybinding_event.is_repeat {
+            commands.retain(|command| {
+              *command != InvokeCommand::WmToggleKeybindings
+            });
+          }
+
           self.process_commands(&commands, None, config)?;
         }
 

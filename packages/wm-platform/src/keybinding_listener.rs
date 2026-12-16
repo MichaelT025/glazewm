@@ -148,8 +148,19 @@ impl KeybindingListener {
     event_tx: mpsc::UnboundedSender<KeybindingEvent>,
     dispatcher: &Dispatcher,
   ) -> crate::Result<platform_impl::KeyboardHook> {
+    // Key that was pressed last and hasn't been released yet. Used for
+    // detecting repeated events while a key is held down.
+    let held_key = Mutex::new(None);
+
     platform_impl::KeyboardHook::new(
       move |event: platform_impl::KeyEvent| -> bool {
+        let is_repeat = held_key.lock().is_ok_and(|mut held_key| {
+          let pressed_key = event.is_keypress.then_some(event.key);
+          let prev_key = std::mem::replace(&mut *held_key, pressed_key);
+
+          event.is_keypress && prev_key == pressed_key
+        });
+
         if !enabled.load(Ordering::Relaxed) || !event.is_keypress {
           return false;
         }
@@ -209,7 +220,10 @@ impl KeybindingListener {
           return false;
         }
 
-        let _ = event_tx.send(KeybindingEvent(longest_keybinding.clone()));
+        let _ = event_tx.send(KeybindingEvent {
+          keybinding: longest_keybinding.clone(),
+          is_repeat,
+        });
 
         true
       },

@@ -124,7 +124,14 @@ pub struct WindowEventNotification(
 );
 
 #[derive(Clone, Debug)]
-pub struct KeybindingEvent(pub Keybinding);
+pub struct KeybindingEvent {
+  /// The keybinding that was pressed.
+  pub keybinding: Keybinding,
+
+  /// Whether the event was sent because the keybinding is being held
+  /// down.
+  pub is_repeat: bool,
+}
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MouseButton {
