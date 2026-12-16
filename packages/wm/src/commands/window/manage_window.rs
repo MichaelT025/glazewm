@@ -149,6 +149,16 @@ fn check_is_manageable(
         return Ok(None);
       }
     }
+
+    // Ignore windows that can't be moved. The space that's reserved for
+    // them in the tiling layout would otherwise stay empty.
+    if !native_window.is_controllable()? {
+      info!(
+        "Ignoring window with higher privileges: {}",
+        native_properties.process_name
+      );
+      return Ok(None);
+    }
   }
 
   Ok(Some(native_properties))
