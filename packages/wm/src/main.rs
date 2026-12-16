@@ -37,6 +37,7 @@ use crate::{
 mod commands;
 mod events;
 mod ipc_server;
+mod keybinding_descriptions;
 mod models;
 mod pending_sync;
 mod sys_tray;

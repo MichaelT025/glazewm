@@ -22,7 +22,8 @@ use crate::{
     },
     general::{
       cycle_focus, disable_binding_mode, enable_binding_mode,
-      platform_sync, reload_config, shell_exec, toggle_pause,
+      platform_sync, reload_config, shell_exec, toggle_keybinding_viewer,
+      toggle_pause,
     },
     monitor::focus_monitor,
     window::{
@@ -775,6 +776,9 @@ impl WindowManager {
       InvokeCommand::WmTogglePause => {
         toggle_pause(state);
         Ok(())
+      }
+      InvokeCommand::WmToggleKeybindings => {
+        toggle_keybinding_viewer(state, config)
       }
     }
   }

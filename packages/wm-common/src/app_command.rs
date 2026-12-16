@@ -260,6 +260,7 @@ pub enum InvokeCommand {
   WmRedraw,
   WmReloadConfig,
   WmTogglePause,
+  WmToggleKeybindings,
 }
 
 impl<'de> Deserialize<'de> for InvokeCommand {

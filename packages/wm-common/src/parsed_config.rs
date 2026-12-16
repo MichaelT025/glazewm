@@ -161,6 +161,11 @@ pub struct KeybindingConfig {
 
   /// WM commands to run when the keybinding is triggered.
   pub commands: Vec<InvokeCommand>,
+
+  /// Optional description shown in the keybinding viewer instead of the
+  /// generated description.
+  #[serde(default)]
+  pub description: Option<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
