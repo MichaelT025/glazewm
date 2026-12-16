@@ -90,20 +90,22 @@ pub fn handle_window_moved_or_resized(
       properties.is_maximized = is_maximized;
     });
 
-    // If the window is not maximized, update its cached shadow borders.
-    // Maximized windows temporarily have 0 shadow borders, in which case
-    // we should use its previous value for redraws.
+    let is_minimized = try_warn!(window.native().is_minimized());
+
+    // If the window is not maximized or minimized, update its cached
+    // shadow borders. Such windows temporarily have different shadow
+    // borders (e.g. 0px), in which case we should use its previous value
+    // for redraws. Otherwise, the window would shrink whenever it's
+    // restored.
     #[cfg(target_os = "windows")]
     {
       let shadow_borders = try_warn!(window.native().shadow_borders());
-      if !is_maximized {
+      if !is_maximized && !is_minimized {
         window.update_native_properties(|properties| {
           properties.shadow_borders = shadow_borders;
         });
       }
     }
-
-    let is_minimized = try_warn!(window.native().is_minimized());
 
     // Ignore events for minimized windows. Let them be handled by the
     // `PlatformEvent::WindowMinimized` event handler instead.
