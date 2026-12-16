@@ -1,4 +1,4 @@
-use wm_common::{FloatingStateConfig, WindowState};
+use wm_common::{ContainerDto, FloatingStateConfig, WindowState};
 
 use super::{
   move_to_scratchpad, move_window_to_workspace, show_scratchpad,
@@ -158,6 +158,56 @@ fn hidden_windows_cant_be_reached_via_workspaces() {
       .unwrap();
     assert_eq!(name.as_deref(), Some("2"));
   }
+}
+
+#[test]
+fn child_focus_order_returns_every_child_once() {
+  let mut wm = TestWm::new(&["A", "B"]);
+  wm.move_to_scratchpad("B");
+  let monitor = wm.workspace.monitor().unwrap();
+
+  let names = monitor
+    .child_focus_order()
+    .take(10)
+    .map(|child| child.as_workspace().unwrap().config().name)
+    .collect::<Vec<_>>();
+
+  assert_eq!(names.len(), 3, "{names:?}");
+  assert_eq!(names[0], "1");
+}
+
+#[test]
+fn scratchpad_is_never_displayed() {
+  let mut wm = TestWm::new(&["A", "B"]);
+  wm.move_to_scratchpad("B");
+  let monitor = wm.workspace.monitor().unwrap();
+
+  // Put the scratchpad first in the focus order.
+  monitor
+    .borrow_child_focus_order_mut()
+    .make_contiguous()
+    .reverse();
+
+  let displayed = monitor.displayed_workspace().unwrap();
+  assert!(!displayed.is_scratchpad());
+
+  monitor.move_scratchpad_to_focus_end();
+  assert!(!wm.state.focused_container().unwrap().is_detached());
+  assert_eq!(monitor.child_focus_order().count(), 3);
+}
+
+#[test]
+fn hidden_workspace_is_excluded_from_queries() {
+  let mut wm = TestWm::new(&["A", "B"]);
+  wm.move_to_scratchpad("B");
+  let monitor = wm.workspace.monitor().unwrap();
+
+  let ContainerDto::Monitor(dto) = monitor.to_dto().unwrap() else {
+    panic!("Not a monitor.");
+  };
+
+  assert_eq!(dto.children.len(), 2);
+  assert_eq!(dto.child_focus_order.len(), 2);
 }
 
 #[test]
