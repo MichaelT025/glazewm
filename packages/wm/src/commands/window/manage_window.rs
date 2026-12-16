@@ -286,17 +286,12 @@ fn window_state_to_create(
     .context("No workspace.")?;
 
   // Only initialize as fullscreen if the window *exceeds* the workspace
-  // bounds (due to the 1px inset).
+  // bounds or covers the entire monitor.
   //
-  // For example, with 0px outer gaps and a window that covers the entire
-  // workspace, it would still not be initialized as fullscreen. The window
-  // needs to be within the workspace's outer gaps by at least 1px on each
-  // side.
+  // For example, a window that exactly covers the workspace would still
+  // not be initialized as fullscreen.
   if !native_properties.is_maximized
-    && native_properties
-      .frame
-      .inset(1)
-      .contains_rect(&nearest_workspace.max_workspace_rect()?)
+    && nearest_workspace.is_fullscreen_frame(&native_properties.frame)?
   {
     return Ok(WindowState::Fullscreen(
       config

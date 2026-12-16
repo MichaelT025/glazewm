@@ -115,10 +115,9 @@ pub trait WindowGetters: CommonGetters {
         frame.contains_rect(&workspace_rect.inset(1))
       }
 
-      // Change to fullscreen if the frame *exceeds* the workspace bounds.
-      // NOTE: This is never possible with 0px outer gaps; the window has
-      // to be made fullscreen via the `set-fullscreen` command.
-      _ => frame.inset(1).contains_rect(&workspace_rect),
+      // Change to fullscreen if the frame *exceeds* the workspace bounds
+      // or covers the entire monitor.
+      _ => workspace.is_fullscreen_frame(&frame)?,
     };
 
     Ok(should_fullscreen)
