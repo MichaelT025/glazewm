@@ -20,6 +20,9 @@ use crate::{
   traits::{CommonGetters, PositionGetters, TilingDirectionGetters},
 };
 
+/// Name of the workspace that holds hidden windows of the scratchpad.
+const SCRATCHPAD_NAME: &str = "__scratchpad";
+
 #[derive(Clone)]
 pub struct Workspace(Rc<RefCell<WorkspaceInner>>);
 
@@ -51,6 +54,27 @@ impl Workspace {
     };
 
     Self(Rc::new(RefCell::new(workspace)))
+  }
+
+  /// Creates a workspace for holding hidden windows of the scratchpad.
+  pub fn new_scratchpad(
+    gaps_config: GapsConfig,
+    tiling_direction: TilingDirection,
+  ) -> Self {
+    let config = WorkspaceConfig {
+      name: SCRATCHPAD_NAME.to_string(),
+      display_name: None,
+      bind_to_monitor: None,
+      keep_alive: false,
+    };
+
+    Self::new(config, gaps_config, tiling_direction)
+  }
+
+  /// Whether this is an internal workspace for hidden windows of the
+  /// scratchpad. Such a workspace never gets displayed.
+  pub fn is_scratchpad(&self) -> bool {
+    self.0.borrow().config.name == SCRATCHPAD_NAME
   }
 
   /// Underlying config for the workspace.

@@ -69,8 +69,8 @@ impl Monitor {
   pub fn displayed_workspace(&self) -> Option<Workspace> {
     self
       .child_focus_order()
-      .next()
-      .and_then(|child| child.as_workspace().cloned())
+      .filter_map(|child| child.as_workspace().cloned())
+      .find(|workspace| !workspace.is_scratchpad())
   }
 
   pub fn workspaces(&self) -> Vec<Workspace> {
@@ -79,6 +79,23 @@ impl Monitor {
       .into_iter()
       .filter_map(|container| container.as_workspace().cloned())
       .collect()
+  }
+
+  /// Moves the scratchpad to the end of the focus order.
+  ///
+  /// Otherwise, a hidden window could be seen as focused after the
+  /// displayed workspace is removed from the monitor.
+  pub fn move_scratchpad_to_focus_end(&self) {
+    let scratchpad_ids = self
+      .workspaces()
+      .iter()
+      .filter(|workspace| workspace.is_scratchpad())
+      .map(CommonGetters::id)
+      .collect::<Vec<_>>();
+
+    let mut focus_order = self.borrow_child_focus_order_mut();
+    focus_order.retain(|id| !scratchpad_ids.contains(id));
+    focus_order.extend(scratchpad_ids);
   }
 
   /// Whether there is a difference in DPI between this monitor and the
@@ -99,17 +116,32 @@ impl Monitor {
 
   pub fn to_dto(&self) -> anyhow::Result<ContainerDto> {
     let rect = self.to_rect()?;
+
+    // The scratchpad is internal, so status bars shouldn't show it.
+    let is_visible = |child: &Container| {
+      child
+        .as_workspace()
+        .is_none_or(|workspace| !workspace.is_scratchpad())
+    };
+
     let children = self
       .children()
       .iter()
+      .filter(|child| is_visible(child))
       .map(CommonGetters::to_dto)
       .try_collect()?;
+
+    let child_focus_order = self
+      .child_focus_order()
+      .filter(is_visible)
+      .map(|child| child.id())
+      .collect();
 
     Ok(ContainerDto::Monitor(MonitorDto {
       id: self.id(),
       parent_id: self.parent().map(|parent| parent.id()),
       children,
-      child_focus_order: self.0.borrow().child_focus_order.clone().into(),
+      child_focus_order,
       has_focus: self.has_focus(None),
       width: rect.width(),
       height: rect.height(),

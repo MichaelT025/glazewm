@@ -4,6 +4,9 @@ mod move_window_in_direction;
 mod move_window_to_workspace;
 mod resize_window;
 mod run_window_rules;
+mod scratchpad;
+#[cfg(test)]
+mod scratchpad_tests;
 mod set_window_position;
 mod set_window_size;
 mod swap_window_in_direction;
@@ -16,6 +19,7 @@ pub use move_window_in_direction::*;
 pub use move_window_to_workspace::*;
 pub use resize_window::*;
 pub use run_window_rules::*;
+pub use scratchpad::*;
 pub use set_window_position::*;
 pub use set_window_size::*;
 pub use swap_window_in_direction::*;

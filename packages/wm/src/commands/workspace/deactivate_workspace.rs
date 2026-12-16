@@ -17,10 +17,13 @@ pub fn deactivate_workspace(
 
   detach_container(workspace.clone().into())?;
 
-  state.emit_event(WmEvent::WorkspaceDeactivated {
-    deactivated_id: workspace.id(),
-    deactivated_name: workspace.config().name,
-  });
+  // No event is emitted when the scratchpad is created either.
+  if !workspace.is_scratchpad() {
+    state.emit_event(WmEvent::WorkspaceDeactivated {
+      deactivated_id: workspace.id(),
+      deactivated_name: workspace.config().name,
+    });
+  }
 
   Ok(())
 }

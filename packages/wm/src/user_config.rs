@@ -361,7 +361,10 @@ impl UserConfig {
 
   pub fn sort_workspaces(&self, workspaces: &mut [Workspace]) {
     workspaces.sort_by_key(|workspace| {
-      self.workspace_config_index(&workspace.config().name)
+      (
+        workspace.is_scratchpad(),
+        self.workspace_config_index(&workspace.config().name),
+      )
     });
   }
 

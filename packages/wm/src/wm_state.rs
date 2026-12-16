@@ -68,6 +68,13 @@ pub struct WmState {
   /// `ignore` command.
   pub ignored_windows: Vec<NativeWindow>,
 
+  /// IDs of windows in the scratchpad, where the last focused window is
+  /// at the end.
+  ///
+  /// The windows are either shown on a regular workspace, or hidden on a
+  /// workspace where `Workspace::is_scratchpad` is true.
+  pub scratchpad_window_ids: Vec<Uuid>,
+
   /// Window that's being dragged while holding the modifier from the user
   /// config.
   pub mouse_drag: Option<MouseDrag>,
@@ -107,6 +114,7 @@ impl WmState {
       binding_modes: Vec::new(),
       keybinding_viewer: KeybindingViewer::new(),
       ignored_windows: Vec::new(),
+      scratchpad_window_ids: Vec::new(),
       mouse_drag: None,
       tiling_layout: TilingLayout::default(),
       is_paused: false,
@@ -197,9 +205,35 @@ impl WmState {
       .collect()
   }
 
-  /// Gets workspaces sorted by their position in the user config.
+  /// Gets windows in the scratchpad, where the last focused window is at
+  /// the end.
+  pub fn scratchpad_windows(&mut self) -> Vec<WindowContainer> {
+    let windows = self
+      .scratchpad_window_ids
+      .iter()
+      .filter_map(|id| {
+        self.container_by_id(*id)?.as_window_container().ok()
+      })
+      .collect::<Vec<_>>();
+
+    // Forget about windows that have been closed.
+    self.scratchpad_window_ids =
+      windows.iter().map(CommonGetters::id).collect();
+
+    windows
+  }
+
+  /// Whether a window is in the scratchpad, regardless of whether it's
+  /// currently shown.
+  pub fn is_in_scratchpad(&self, window: &WindowContainer) -> bool {
+    self.scratchpad_window_ids.contains(&window.id())
+  }
+
+  /// Gets workspaces sorted by their position in the user config. Excludes
+  /// the scratchpad.
   pub fn sorted_workspaces(&self, config: &UserConfig) -> Vec<Workspace> {
     let mut workspaces = self.workspaces();
+    workspaces.retain(|workspace| !workspace.is_scratchpad());
     config.sort_workspaces(&mut workspaces);
     workspaces
   }
@@ -364,6 +398,7 @@ impl WmState {
     self
       .workspaces()
       .into_iter()
+      .filter(|workspace| !workspace.is_scratchpad())
       .find(|workspace| workspace.config().name == workspace_name)
   }
 
@@ -441,6 +476,8 @@ impl WmState {
           .context("No monitor in workspace")?;
 
         let mut workspace_in_monitor = monitor.workspaces();
+        workspace_in_monitor
+          .retain(|workspace| !workspace.is_scratchpad());
         config.sort_workspaces(&mut workspace_in_monitor);
 
         let origin_index = workspace_in_monitor
@@ -464,6 +501,8 @@ impl WmState {
           .context("No monitor in workspace")?;
 
         let mut workspace_in_monitor = monitor.workspaces();
+        workspace_in_monitor
+          .retain(|workspace| !workspace.is_scratchpad());
         config.sort_workspaces(&mut workspace_in_monitor);
 
         let origin_index = workspace_in_monitor

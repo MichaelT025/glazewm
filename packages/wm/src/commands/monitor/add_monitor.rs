@@ -88,6 +88,31 @@ pub fn move_bounded_workspaces_to_new_monitor(
   Ok(())
 }
 
+/// Redraws the displayed workspace on a monitor that a workspace was moved
+/// away from.
+pub fn redraw_origin_monitor(
+  origin_monitor: &Monitor,
+  state: &mut WmState,
+  config: &UserConfig,
+) -> anyhow::Result<()> {
+  // Prevent origin monitor from having no workspaces.
+  if origin_monitor.displayed_workspace().is_none() {
+    activate_workspace(None, Some(origin_monitor.clone()), state, config)?;
+  }
+
+  let displayed_workspace = origin_monitor
+    .displayed_workspace()
+    .context("No displayed workspace.")?;
+
+  origin_monitor.move_scratchpad_to_focus_end();
+
+  state
+    .pending_sync
+    .queue_container_to_redraw(displayed_workspace);
+
+  Ok(())
+}
+
 // TODO: Move to its own file once `swap-workspace` PR is merged.
 // Ref: https://github.com/glzr-io/glazewm/pull/980.
 pub fn move_workspace_to_monitor(
@@ -129,20 +154,7 @@ pub fn move_workspace_to_monitor(
     .queue_container_to_redraw(workspace.clone())
     .queue_container_to_redraw(displayed_workspace);
 
-  match origin_monitor.child_count() {
-    0 => {
-      // Prevent origin monitor from having no workspaces.
-      activate_workspace(None, Some(origin_monitor), state, config)?;
-    }
-    _ => {
-      // Redraw the workspace on the origin monitor.
-      state.pending_sync.queue_container_to_redraw(
-        origin_monitor
-          .displayed_workspace()
-          .context("No displayed workspace.")?,
-      );
-    }
-  }
+  redraw_origin_monitor(&origin_monitor, state, config)?;
 
   sort_workspaces(target_monitor, config)?;
 

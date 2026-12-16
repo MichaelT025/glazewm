@@ -32,7 +32,18 @@ pub fn update_window_state(
   info!("Updating window state: {:?}.", target_state);
 
   match target_state {
-    WindowState::Tiling => set_tiling(&window, state, config),
+    WindowState::Tiling => {
+      // Tiling windows are part of their workspace, unless it's a hidden
+      // window that's changed by a window rule.
+      if window
+        .workspace()
+        .is_some_and(|workspace| !workspace.is_scratchpad())
+      {
+        state.scratchpad_window_ids.retain(|id| *id != window.id());
+      }
+
+      set_tiling(&window, state, config)
+    }
     _ => set_non_tiling(window, target_state, state),
   }
 }

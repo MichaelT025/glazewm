@@ -381,6 +381,18 @@ To have new windows automatically split the focused window along its longest sid
 
 Yes, set `window_behavior.mouse_drag_modifier` to `alt`, `ctrl`, `shift`, or `win` (Windows-only). While holding the key, left-click moves and right-click resizes the window under the cursor.
 
+**Q: Is there a scratchpad?**
+
+Yes, the `move-to-scratchpad` command adds the focused window to the scratchpad and hides it. Use `toggle-scratchpad` to show or hide its windows on top of the current workspace. Tiling a window or moving it to a workspace removes it from the scratchpad.
+
+```yaml
+keybindings:
+  - commands: ["toggle-scratchpad"]
+    bindings: ["alt+s"]
+  - commands: ["move-to-scratchpad"]
+    bindings: ["alt+shift+s"]
+```
+
 **Q: How do I create a rule for `<insert application>`?**
 
 To match a specific application, you need a command to execute and either the window's process name, title, or class name. For example, if you use Flow-Launcher and want to make the settings window float, you can do the following:
