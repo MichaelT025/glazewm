@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use anyhow::{bail, Context};
 use tokio::sync::mpsc::{self};
 use tracing::warn;
@@ -11,7 +13,7 @@ use wm_common::{
 #[cfg(target_os = "windows")]
 use wm_platform::NativeWindowWindowsExt;
 use wm_platform::{
-  Dispatcher, LengthValue, PlatformEvent, RectDelta, WindowEvent,
+  Dispatcher, LengthValue, PlatformEvent, RectDelta, WindowEvent, WindowId,
 };
 
 use crate::{
@@ -37,11 +39,11 @@ use crate::{
     },
   },
   events::{
-    handle_display_settings_changed, handle_mouse_move,
+    handle_display_settings_changed, handle_mouse_drag, handle_mouse_move,
     handle_window_destroyed, handle_window_focused, handle_window_hidden,
     handle_window_minimize_ended, handle_window_minimized,
     handle_window_moved_or_resized, handle_window_shown,
-    handle_window_title_changed,
+    handle_window_title_changed, is_draggable,
   },
   ipc_server::IpcServer,
   models::{Container, WorkspaceTarget},
@@ -115,6 +117,9 @@ impl WindowManager {
       PlatformEvent::Mouse(event) => {
         handle_mouse_move(&event, state, config)
       }
+      PlatformEvent::MouseDrag(event) => {
+        handle_mouse_drag(&event, state, config)
+      }
       PlatformEvent::Window(window_event) => match window_event {
         WindowEvent::Focused { window, .. } => {
           handle_window_focused(&window, state, config)
@@ -157,6 +162,22 @@ impl WindowManager {
     }
 
     Ok(())
+  }
+
+  /// Gets the windows that can be dragged while holding the modifier from
+  /// the user config.
+  pub fn draggable_windows(&self) -> HashSet<WindowId> {
+    if self.state.is_paused {
+      return HashSet::new();
+    }
+
+    self
+      .state
+      .windows()
+      .into_iter()
+      .filter(is_draggable)
+      .map(|window| window.native().id())
+      .collect()
   }
 
   pub fn process_commands(

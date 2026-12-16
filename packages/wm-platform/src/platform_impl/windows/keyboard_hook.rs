@@ -196,7 +196,9 @@ impl KeyboardHook {
 
     if should_intercept {
       if is_win_down {
-        Self::suppress_start_menu();
+        // Windows would otherwise open the start menu on release of the
+        // Windows key.
+        Self::press_unassigned_key();
       }
 
       return LRESULT(1);
@@ -205,14 +207,13 @@ impl KeyboardHook {
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
   }
 
-  /// Prevents the start menu from opening after a key event is intercepted
-  /// while the Windows key is held.
+  /// Presses an unassigned key in place of an intercepted event.
   ///
-  /// Windows opens the start menu when the Windows key is released without
-  /// another key being pressed. It doesn't know about the intercepted key,
-  /// so an unassigned key is pressed in its place. The hook ignores that
-  /// key, since it can't be converted to a [`Key`].
-  fn suppress_start_menu() {
+  /// The start menu or an app's menu bar opens when the Windows or Alt key
+  /// is released without another key being pressed. Neither know about
+  /// the intercepted event, so they need to receive a different one. The
+  /// hook ignores the key, since it can't be converted to a [`Key`].
+  pub(crate) fn press_unassigned_key() {
     let key_input = |flags| INPUT {
       r#type: INPUT_KEYBOARD,
       Anonymous: INPUT_0 {

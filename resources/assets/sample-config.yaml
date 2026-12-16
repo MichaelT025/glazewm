@@ -109,6 +109,11 @@ window_behavior:
   #   `toggle-tiling-direction` turns the split that the window is part of.
   tiling_layout: 'manual'
 
+  # (Windows-only) Key to hold for dragging windows from anywhere inside the
+  # window. Left-click moves the window and right-click resizes it.
+  # Allowed values: 'alt', 'ctrl', 'shift', 'win'. Unset to disable.
+  # mouse_drag_modifier: 'alt'
+
   # Sets the default options for when a new window is created. This also
   # changes the defaults for when the state change commands, like
   # `set-floating`, are used without any flags.

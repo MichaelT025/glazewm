@@ -25,8 +25,8 @@ use wm_common::{AppCommand, InvokeCommand, Verbosity, WmEvent};
 use wm_platform::DispatcherExtMacOs;
 use wm_platform::{
   Dispatcher, DisplayListener, EventLoop, KeybindingListener,
-  MouseEventKind, MouseListener, PlatformEvent, SingleInstance,
-  WindowListener,
+  MouseDragListener, MouseEventKind, MouseListener, PlatformEvent,
+  SingleInstance, WindowListener,
 };
 
 use crate::{
@@ -170,6 +170,10 @@ async fn start_wm(
     dispatcher,
   )?;
 
+  let mut mouse_drag_listener = MouseDragListener::new(
+    config.value.window_behavior.mouse_drag_modifier,
+  )?;
+
   // Run user's startup commands.
   if let Err(err) = wm.process_commands(
     &config.value.general.startup_commands.clone(),
@@ -186,6 +190,12 @@ async fn start_wm(
     .set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
   loop {
+    // Windows have to be known ahead of time, since whether to intercept a
+    // click is decided before it's received here.
+    if mouse_drag_listener.is_enabled() {
+      mouse_drag_listener.set_draggable_windows(wm.draggable_windows());
+    }
+
     let res = tokio::select! {
       _ = signal::ctrl_c() => {
         tracing::info!("Received SIGINT signal.");
@@ -202,6 +212,10 @@ async fn start_wm(
       Some(event) = mouse_listener.next_event() => {
         tracing::debug!("Received mouse event: {:?}", event);
         wm.process_event(PlatformEvent::Mouse(event), &mut config)
+      },
+      Some(event) = mouse_drag_listener.next_event() => {
+        tracing::debug!("Received mouse drag event: {:?}", event);
+        wm.process_event(PlatformEvent::MouseDrag(event), &mut config)
       },
       Some(event) = window_listener.next_event() => {
         tracing::debug!("Received window event: {:?}", event);
@@ -273,6 +287,12 @@ async fn start_wm(
               &[MouseEventKind::LeftButtonUp]
             },
           )?;
+
+          if let Err(err) = mouse_drag_listener.set_modifier(
+            config.value.window_behavior.mouse_drag_modifier,
+          ) {
+            tracing::error!("{:?}", err);
+          }
         }
 
         if let Err(err) = ipc_server.process_event(wm_event) {

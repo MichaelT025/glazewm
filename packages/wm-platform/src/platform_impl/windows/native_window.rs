@@ -260,10 +260,8 @@ impl NativeWindow {
         SWP_NOACTIVATE
           | SWP_NOZORDER
           | SWP_NOSIZE
-          | SWP_NOCOPYBITS
           | SWP_NOSENDCHANGING
-          | SWP_ASYNCWINDOWPOS
-          | SWP_FRAMECHANGED,
+          | SWP_ASYNCWINDOWPOS,
       )
     }?;
 

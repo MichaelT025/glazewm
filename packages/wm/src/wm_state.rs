@@ -21,6 +21,7 @@ use crate::{
     monitor::{add_monitor, move_bounded_workspaces_to_new_monitor},
     window::{manage_window, unmanage_window},
   },
+  events::MouseDrag,
   models::{
     Container, Monitor, NativeMonitorProperties, RootContainer,
     WindowContainer, Workspace, WorkspaceTarget,
@@ -67,6 +68,10 @@ pub struct WmState {
   /// `ignore` command.
   pub ignored_windows: Vec<NativeWindow>,
 
+  /// Window that's being dragged while holding the modifier from the user
+  /// config.
+  pub mouse_drag: Option<MouseDrag>,
+
   /// Layout from the user config for placing tiling windows.
   pub tiling_layout: TilingLayout,
 
@@ -102,6 +107,7 @@ impl WmState {
       binding_modes: Vec::new(),
       keybinding_viewer: KeybindingViewer::new(),
       ignored_windows: Vec::new(),
+      mouse_drag: None,
       tiling_layout: TilingLayout::default(),
       is_paused: false,
       is_focus_synced: false,
