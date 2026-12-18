@@ -1,5 +1,5 @@
 use std::{
-  collections::HashMap,
+  collections::{HashMap, HashSet},
   sync::{
     atomic::{AtomicBool, Ordering},
     Arc, Mutex,
@@ -152,6 +152,11 @@ impl KeybindingListener {
     // detecting repeated events while a key is held down.
     let held_key = Mutex::new(None);
 
+    // Trigger keys whose key-down was suppressed. Their key-up is
+    // suppressed as well, so that the focused app doesn't receive a
+    // lone release (e.g. a `space` release pausing a video).
+    let suppressed_keys = Mutex::new(HashSet::new());
+
     platform_impl::KeyboardHook::new(
       move |event: platform_impl::KeyEvent| -> bool {
         let is_repeat = held_key.lock().is_ok_and(|mut held_key| {
@@ -161,7 +166,13 @@ impl KeybindingListener {
           event.is_keypress && prev_key == pressed_key
         });
 
-        if !enabled.load(Ordering::Relaxed) || !event.is_keypress {
+        if !event.is_keypress {
+          return suppressed_keys
+            .lock()
+            .is_ok_and(|mut keys| keys.remove(&event.key));
+        }
+
+        if !enabled.load(Ordering::Relaxed) {
           return false;
         }
 
@@ -224,6 +235,10 @@ impl KeybindingListener {
           keybinding: longest_keybinding.clone(),
           is_repeat,
         });
+
+        if let Ok(mut keys) = suppressed_keys.lock() {
+          keys.insert(event.key);
+        }
 
         true
       },
