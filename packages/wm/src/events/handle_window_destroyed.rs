@@ -32,6 +32,8 @@ pub fn handle_window_destroyed(
     {
       deactivate_workspace(workspace, state)?;
     }
+  } else {
+    state.handle_popup_closed(native_window_id);
   }
 
   Ok(())

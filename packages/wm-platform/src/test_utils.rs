@@ -41,6 +41,18 @@ impl NativeWindow {
   }
 }
 
+#[cfg(target_os = "windows")]
+impl NativeWindow {
+  /// Creates a mock `NativeWindow` that can be told apart from others by
+  /// its handle.
+  ///
+  /// Use handles that don't belong to an actual window.
+  #[must_use]
+  pub fn mock_with_handle(handle: isize) -> Self {
+    platform_impl::NativeWindow::new(handle).into()
+  }
+}
+
 impl Display {
   /// Creates a mock `Display` for use in tests.
   ///
