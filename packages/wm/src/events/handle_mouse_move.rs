@@ -67,10 +67,12 @@ pub fn handle_mouse_move(
     // Ignore event if left/right-click is down. Otherwise, this causes
     // focus to jitter when a window is being resized by its drag
     // handles. Also ignore if the OS focused window isn't the same as
-    // the WM's focused window.
+    // the WM's focused window. Mouse buttons aren't seen as pressed when
+    // dragging with a modifier.
     if pressed_buttons.contains(&MouseButton::Left)
       || pressed_buttons.contains(&MouseButton::Right)
       || !state.is_focus_synced
+      || state.mouse_drag.is_some()
       || !config.value.general.focus_follows_cursor
     {
       return Ok(());

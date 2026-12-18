@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use wm_platform::{
-  Color, CornerStyle, Key, Keybinding, LengthValue, OpacityValue,
-  RectDelta,
+  Color, CornerStyle, DragModifier, Key, Keybinding, LengthValue,
+  OpacityValue, RectDelta,
 };
 
 use crate::app_command::InvokeCommand;
@@ -181,6 +181,10 @@ pub struct WindowBehaviorConfig {
 
   /// How the position of new tiling windows is decided.
   pub tiling_layout: TilingLayout,
+
+  /// Key to hold for moving (left-click) and resizing (right-click)
+  /// windows from anywhere inside the window.
+  pub mouse_drag_modifier: Option<DragModifier>,
 }
 
 #[derive(

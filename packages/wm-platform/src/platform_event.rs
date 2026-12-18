@@ -1,7 +1,7 @@
 use super::NativeWindow;
 use crate::{
-  platform_impl::WindowEventNotificationInner, Keybinding, MouseEventKind,
-  Point, WindowId,
+  platform_impl::WindowEventNotificationInner, Keybinding, MouseDragEvent,
+  MouseEventKind, Point, WindowId,
 };
 
 #[derive(Clone, Debug)]
@@ -9,6 +9,7 @@ pub enum PlatformEvent {
   Window(WindowEvent),
   Keybinding(KeybindingEvent),
   Mouse(MouseEvent),
+  MouseDrag(MouseDragEvent),
   DisplaySettingsChanged,
 }
 

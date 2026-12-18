@@ -415,7 +415,7 @@ pub fn update_floating_window_position(
 /// This function determines whether a window is being moved or resized and
 /// updates its operation state accordingly. If the window is being moved,
 /// it's set to floating mode.
-fn update_drag_state(
+pub fn update_drag_state(
   window: &WindowContainer,
   frame_position: &Rect,
   state: &mut WmState,

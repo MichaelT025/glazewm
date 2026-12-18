@@ -5,7 +5,9 @@ use wm_common::{
   FloatingStateConfig, GapsConfig, TilingDirection, TilingLayout,
   WindowState,
 };
-use wm_platform::{Direction, Dispatcher, LengthValue};
+use wm_platform::{
+  Direction, Dispatcher, LengthValue, MouseDragEvent, Point,
+};
 
 use super::{
   attach_container, insertion_target_beside, set_focused_descendant,
@@ -16,6 +18,7 @@ use crate::{
     move_window_in_direction, move_window_to_workspace, resize_window,
     swap_window_in_direction, unmanage_window, update_window_state,
   },
+  events::{handle_mouse_drag, tiling_resize_operation, MouseDrag},
   models::{
     Container, Monitor, TilingWindow, WindowContainer, Workspace,
     WorkspaceTarget,
@@ -142,6 +145,44 @@ impl TestWm {
     .unwrap();
   }
 
+  fn start_mouse_resize(&mut self, title: &str, position: (i32, i32)) {
+    let window = self.window(title);
+    let window = window.as_tiling_window().unwrap();
+    let position = to_point(position);
+
+    self.state.mouse_drag = Some(MouseDrag::new(
+      window.id(),
+      position.clone(),
+      tiling_resize_operation(window, &position).unwrap(),
+    ));
+  }
+
+  fn drag_mouse(&mut self, position: (i32, i32)) {
+    let event = MouseDragEvent::Move {
+      position: to_point(position),
+    };
+    handle_mouse_drag(&event, &mut self.state, &self.config).unwrap();
+  }
+
+  fn end_mouse_drag(&mut self, position: (i32, i32)) {
+    let event = MouseDragEvent::End {
+      position: to_point(position),
+    };
+    handle_mouse_drag(&event, &mut self.state, &self.config).unwrap();
+    assert!(self.state.mouse_drag.is_none());
+  }
+
+  fn mouse_resize(
+    &mut self,
+    title: &str,
+    from: (i32, i32),
+    to: (i32, i32),
+  ) {
+    self.start_mouse_resize(title, from);
+    self.drag_mouse(to);
+    self.end_mouse_drag(to);
+  }
+
   /// Gets the layout, e.g. `H[A V[B C]]`.
   fn layout(&self) -> String {
     format_container(&self.workspace.clone().into())
@@ -152,6 +193,10 @@ impl TestWm {
     let rect = self.window(title).to_rect().unwrap();
     (rect.x(), rect.y(), rect.width(), rect.height())
   }
+}
+
+fn to_point((x, y): (i32, i32)) -> Point {
+  Point { x, y }
 }
 
 fn format_container(container: &Container) -> String {
@@ -504,4 +549,61 @@ fn random_operations_keep_tree_valid() {
       assert_valid(&wm.workspace.clone().into(), &history);
     }
   }
+}
+
+#[test]
+fn mouse_resize_moves_divider_next_to_grabbed_corner() {
+  let mut wm = TestWm::new(&["A", "B", "C", "D"]);
+  assert_eq!(wm.layout(), "H[A V[B H[C D]]]");
+  assert_eq!(wm.rect("C"), (840, 500, 420, 500));
+
+  // Grabbed at the bottom left, so the divider between A and B is moved.
+  // There's nothing below, so the divider above is moved vertically.
+  wm.mouse_resize("C", (850, 990), (750, 890));
+  assert_eq!(wm.rect("A"), (0, 0, 740, 1000));
+  assert_eq!(wm.rect("B"), (740, 0, 940, 400));
+  assert_eq!(wm.rect("C"), (740, 400, 470, 600));
+
+  // Grabbed on the right, so the divider between C and D is moved.
+  wm.mouse_resize("C", (1200, 410), (1250, 410));
+  assert_eq!(wm.rect("A"), (0, 0, 740, 1000));
+  assert_eq!(wm.rect("C"), (740, 400, 520, 600));
+  assert_eq!(wm.rect("D"), (1260, 400, 420, 600));
+}
+
+#[test]
+fn mouse_resize_only_affects_windows_beside_divider() {
+  let mut wm = TestWm::new(&["A", "B", "C"]);
+  wm.toggle_split("C");
+  assert_eq!(wm.layout(), "H[A H[B C]]");
+
+  wm.mouse_resize("B", (1250, 10), (1150, 10));
+  assert_eq!(wm.rect("A"), (0, 0, 840, 1000));
+  assert_eq!(wm.rect("B"), (840, 0, 320, 1000));
+  assert_eq!(wm.rect("C"), (1160, 0, 520, 1000));
+}
+
+#[test]
+fn mouse_resize_keeps_minimum_size() {
+  let mut wm = TestWm::new(&["A", "B"]);
+
+  wm.mouse_resize("B", (850, 10), (5000, 10));
+  assert_eq!(wm.rect("B"), (1580, 0, 100, 1000));
+
+  wm.mouse_resize("B", (1600, 10), (-5000, 10));
+  assert_eq!(wm.rect("A"), (0, 0, 100, 1000));
+}
+
+#[test]
+fn mouse_resize_stops_when_layout_changes() {
+  let mut wm = TestWm::new(&["A", "B", "C"]);
+  wm.start_mouse_resize("B", (850, 10));
+  wm.drag_mouse((750, 10));
+  assert_eq!(wm.rect("A"), (0, 0, 740, 1000));
+
+  wm.close("A");
+  wm.drag_mouse((650, 10));
+  wm.end_mouse_drag((650, 10));
+  assert_eq!(wm.layout(), "V[B C]");
+  assert_eq!(wm.rect("B"), (0, 0, 1680, 500));
 }
