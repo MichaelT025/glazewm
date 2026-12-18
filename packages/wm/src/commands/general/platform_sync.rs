@@ -148,14 +148,10 @@ fn windows_to_bring_to_front(
         .and_then(|container| container.as_window_container().ok());
 
       match focused_descendant {
-        // A tile becomes floating while it is moved. Keep other floating
-        // windows in place during a modifier drag.
+        // Focusing a floating window raises only that window. Other
+        // floating windows keep their place in the z-order.
         Some(focused)
-          if matches!(focused.state(), WindowState::Floating(_))
-            && state
-              .mouse_drag
-              .as_ref()
-              .is_some_and(|drag| drag.window_id == focused.id()) =>
+          if matches!(focused.state(), WindowState::Floating(_)) =>
         {
           vec![focused]
         }
@@ -682,7 +678,7 @@ mod tests {
   };
 
   #[test]
-  fn modifier_drag_raises_only_the_dragged_floating_window() {
+  fn focusing_a_floating_window_raises_only_that_window() {
     let mut wm = TestWm::new(&["Other floating window", "Dragged window"]);
     for title in ["Other floating window", "Dragged window"] {
       wm.set_state(
@@ -695,9 +691,10 @@ mod tests {
     let focused = dragged.clone().into();
     let other = wm.window("Other floating window");
 
-    let normal_order =
+    let focus_order =
       windows_to_bring_to_front(&focused, &wm.state).unwrap();
-    assert!(normal_order.contains(&other));
+    assert!(!focus_order.contains(&other));
+    assert_eq!(focus_order, vec![dragged.clone()]);
 
     wm.state.mouse_drag = Some(MouseDrag::new(
       dragged.id(),
