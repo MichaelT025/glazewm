@@ -223,9 +223,9 @@ async fn start_wm(
         tracing::debug!("Received window event: {:?}", event);
         wm.process_event(PlatformEvent::Window(event), &mut config)
       },
-      Some(()) = display_listener.next_event() => {
-        tracing::debug!("Received display settings changed event.");
-        wm.process_event(PlatformEvent::DisplaySettingsChanged, &mut config)
+      Some(event) = display_listener.next_event() => {
+        tracing::debug!("Received display event: {:?}", event);
+        wm.process_event(PlatformEvent::Display(event), &mut config)
       },
       Some(event) = keybinding_listener.next_event() => {
         tracing::debug!("Received keyboard event: {:?}", event);
