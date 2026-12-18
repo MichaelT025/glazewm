@@ -247,11 +247,11 @@ fn update_drag(
     }
     MouseDragOperation::ResizeTiling { width, height } => {
       if let Some(divider) = width {
-        move_divider(&divider, delta_x, state)?;
+        move_divider(&divider, delta_x, state);
       }
 
       if let Some(divider) = height {
-        move_divider(&divider, delta_y, state)?;
+        move_divider(&divider, delta_y, state);
       }
     }
     MouseDragOperation::ResizeFloating {
@@ -476,11 +476,7 @@ impl Divider {
 
 /// Moves a divider by the given distance from its start position. Only
 /// affects the containers on both sides of the divider.
-fn move_divider(
-  divider: &Divider,
-  delta_px: i32,
-  state: &mut WmState,
-) -> anyhow::Result<()> {
+fn move_divider(divider: &Divider, delta_px: i32, state: &mut WmState) {
   let get_container = |id| {
     state
       .container_by_id(id)
@@ -492,7 +488,7 @@ fn move_divider(
     get_container(divider.container_ids.0),
     get_container(divider.container_ids.1),
   ) else {
-    return Ok(());
+    return;
   };
 
   let (first_size, second_size) = divider.sizes_after_move(delta_px);
@@ -510,7 +506,7 @@ fn move_divider(
   if !is_same_layout
     || (first.tiling_size() - first_size).abs() < f32::EPSILON
   {
-    return Ok(());
+    return;
   }
 
   first.set_tiling_size(first_size);
@@ -519,8 +515,6 @@ fn move_divider(
   state
     .pending_sync
     .queue_containers_to_redraw([first, second]);
-
-  Ok(())
 }
 
 impl Divider {

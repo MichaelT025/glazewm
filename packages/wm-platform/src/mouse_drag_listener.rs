@@ -1,3 +1,6 @@
+// Only the Windows hook drives the tracker so far. On macOS it is unused.
+#![cfg_attr(not(target_os = "windows"), allow(dead_code))]
+
 use std::{
   collections::HashSet,
   sync::{Arc, Mutex, PoisonError},
