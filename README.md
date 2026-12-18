@@ -1,83 +1,75 @@
 <div align="center">
 
-> V3 is finally out - check out the changelog [here](https://github.com/glzr-io/GlazeWM/releases) 🔥
+# OmaWM
 
-  <br>
-  <img src="./resources/assets/logo.svg" width="230" alt="GlazeWM logo" />
-  <br>
+**Omarchy's Hyprland tiling, on Windows.**
 
-# GlazeWM
+OmaWM is a tiling window manager for Windows that works like the Hyprland setup in [Omarchy](https://omarchy.org). New windows split the focused window in half, you drag windows with a modifier key, and a scratchpad and keybinding menu are built in. It's a fork of [GlazeWM](https://github.com/glzr-io/glazewm).
 
-**A tiling window manager for Windows inspired by i3wm.**
+OmaWM is an unofficial community project. It isn't affiliated with Omarchy, 37signals or glzr.io.
 
-[![Discord invite][discord-badge]][discord-link]
-[![Downloads][downloads-badge]][downloads-link]
-[![Good first issues][issues-badge]][issues-link]
-
-GlazeWM lets you easily organize windows and adjust their layout on the fly by using keyboard-driven commands.
-
+[Features](#features) •
+[Differences from Omarchy](#differences-from-omarchy) •
 [Installation](#installation) •
-[Default keybindings](#default-keybindings) •
 [Config documentation](#config-documentation) •
 [FAQ](#faq) •
-[Contributing ↗](https://github.com/glzr-io/glazewm/blob/main/CONTRIBUTING.md)
-
-![Demo video][demo-video]
+[Contributing](CONTRIBUTING.md)
 
 </div>
 
-### 🌟 Key features
+## Features
 
-- Simple YAML configuration
-- Multi-monitor support
-- Customizable rules for specific windows
-- Easy one-click installation
-- Integration with [Zebar](https://github.com/glzr-io/zebar) as a status bar
+These are the parts of Omarchy's Hyprland config that OmaWM covers, and the OmaWM option or command for each.
+
+| In Omarchy | In OmaWM |
+| --- | --- |
+| Dwindle tiling: a new window takes half of the focused window, split along its longer side | `window_behavior.tiling_layout: 'dwindle'` |
+| Super+Shift+arrows swaps two windows and keeps the layout | `swap --direction <left\|right\|up\|down>` |
+| Super+J turns a split between side by side and stacked | `toggle-tiling-direction` |
+| Super+drag moves a window, Super+right-drag resizes it | `window_behavior.mouse_drag_modifier` |
+| Super+S shows the scratchpad, Super+Alt+S sends a window to it | `toggle-scratchpad`, `move-to-scratchpad` |
+| Super+K shows a searchable list of keybindings | `wm-toggle-keybindings` |
+| Workspaces 1 to 10 | `focus --workspace <name>`, `move --workspace <name>` |
+
+OmaWM also has everything GlazeWM has, including multi-monitor support, window rules, gaps, borders and binding modes.
+
+These parts of Omarchy are missing:
+
+- Window groups (Super+G).
+- Switching the layout of a single workspace (Super+L).
+- Omarchy's themes, status bar, launcher and menus. [Zebar](https://github.com/glzr-io/zebar) works as a status bar, since OmaWM keeps GlazeWM's IPC.
+
+## Differences from Omarchy
+
+- **Alt instead of Super.** Windows reserves many Windows key shortcuts, such as Win+L and Win+Tab. Bind Omarchy's Super shortcuts to Alt instead. The default config still uses GlazeWM's i3-style keybindings, so you'll need to add Omarchy-style bindings yourself.
+- **Fullscreen.** On Omarchy, Hyprland tells an app that it's fullscreen, and the app hides its toolbars. Windows has no way to do that, so `toggle-fullscreen` only resizes the window. With `--maximized`, the window is also maximized, so its maximize button turns into a restore button. For an app's own fullscreen mode, use the app's shortcut, such as F11 in a browser.
+- **Windows of admin apps.** Windows doesn't let a regular app move the windows of apps that run as administrator. OmaWM leaves those windows alone, so they float and don't tile. OmaWM's shortcuts also don't work while such a window has focus. A build signed with UI access can manage them.
 
 ## Installation
 
-**The latest version of GlazeWM is downloadable via [releases](https://github.com/glzr-io/GlazeWM/releases).** Zebar can optionally be installed as well via a checkbox during installation.
-
-GlazeWM is also available through several package managers:
-
-**Winget**
+OmaWM has no releases yet. To try it, build it from source with [Rust](https://rustup.rs/):
 
 ```sh
-winget install GlazeWM
+git clone https://github.com/MichaelT025/glazewm.git omawm
+cd omawm
+cargo build --locked --release --workspace
 ```
 
-**Chocolatey**
+Then run `target\release\glazewm.exe`. Exit GlazeWM first if it's running, since only one window manager can run at a time.
 
-```sh
-choco install glazewm
-```
+The executables, config folder and environment variable still use GlazeWM's names. They're `glazewm.exe`, `%userprofile%\.glzr\glazewm\config.yaml` and `GLAZEWM_CONFIG_PATH`. So far, the rename to OmaWM covers the docs.
 
-**Scoop**
-
-```sh
-scoop bucket add extras
-scoop install extras/glazewm
-```
-
-## Contributing
-
-Help fix something that annoys you, or add a feature you've been wanting for a long time! Contributions are very welcome.
-
-Local development and guidelines are available in the [contributing guide](https://github.com/glzr-io/glazewm/blob/main/CONTRIBUTING.md).
+OmaWM is developed and tested on Windows only. GlazeWM's macOS support is still in the code, but OmaWM's features aren't tested there, and dragging windows with a modifier key doesn't work on macOS.
 
 ## Default keybindings
 
-On the first launch of GlazeWM, a default configuration can optionally be generated.
-
-Below is a cheat sheet of all available commands and their default keybindings.
-
-![Infographic](/resources/assets/cheatsheet.png)
+On first launch, OmaWM can generate a default config. The [default config](resources/assets/sample-config.yaml) lists every keybinding with a comment that explains it. Press `lwin+k` to search the keybindings of your current config.
 
 ## Config documentation
 
-The [default config](https://github.com/glzr-io/glazewm/blob/main/resources/assets/sample-config.yaml) file is generated at `%userprofile%\.glzr\glazewm\config.yaml`.
+The [default config](resources/assets/sample-config.yaml) file is generated at `%userprofile%\.glzr\glazewm\config.yaml`.
 
-To use a different config file location, you can launch the GlazeWM executable with the CLI argument `--config="..."`, like so:
+To use a different config file location, launch the OmaWM executable with the CLI argument `--config="..."`, like so:
 
 ```sh
 ./glazewm.exe start --config="C:\<PATH_TO_CONFIG>\config.yaml"
@@ -89,7 +81,7 @@ Or pass a value for the `GLAZEWM_CONFIG_PATH` environment variable:
 setx GLAZEWM_CONFIG_PATH "C:\<PATH_TO_CONFIG>\config.yaml"
 ```
 
-With the benefit of using a custom path being that you can choose a different name for the config file, such as `glazewm.yaml`.
+A custom path also lets you give the config file a different name, such as `omawm.yaml`.
 
 ### Config: General
 
@@ -126,7 +118,7 @@ general:
 
 The available keyboard shortcuts can be customized via the `keybindings` option. A keybinding consists of one or more key combinations and one or more commands to run when pressed.
 
-It's recommended to use the alt key for keybindings. The Windows key is unfortunately a pain to remap, since the OS reserves certain keybindings (e.g. `lwin+l`).
+Use the alt key for keybindings where Omarchy uses Super. Windows reserves many Windows key shortcuts (e.g. `lwin+l`), and these can't be remapped.
 
 ```yaml
 keybindings:
@@ -294,7 +286,7 @@ window_rules:
 
 ### Config: Window effects
 
-Visual effects can be applied to windows via the `window_effects` option. Currently, colored borders are the only effect available with more to come in the future.
+Visual effects can be applied to windows via the `window_effects` option. Currently, colored borders are the only effect available.
 
 > Note: Window effects are exclusive to Windows 11.
 
@@ -316,13 +308,26 @@ window_effects:
 
 ### Config: Window behavior
 
-The `window_behavior` config option exists to customize the states that a window can be in (`tiling`, `floating`, `minimized`, and `fullscreen`).
+The `window_behavior` config option sets how new tiling windows are placed, the modifier key for dragging windows, and the states that a window can be in (`tiling`, `floating`, `minimized`, and `fullscreen`).
 
 ```yaml
 window_behavior:
   # New windows are created in this state whenever possible.
   # Allowed values: 'tiling', 'floating'.
   initial_state: "tiling"
+
+  # How the position of new tiling windows is decided.
+  # - 'manual': Add new windows next to the focused window in the current
+  #   tiling direction. Change the direction with `toggle-tiling-direction`.
+  # - 'dwindle': Split the focused window in half along its longest side,
+  #   like Omarchy. `toggle-tiling-direction` turns the split that the
+  #   window is part of.
+  tiling_layout: "dwindle"
+
+  # (Windows-only) Key to hold for dragging windows from anywhere inside the
+  # window. Left-click moves the window and right-click resizes it.
+  # Allowed values: 'alt', 'ctrl', 'shift', 'win'. Unset to disable.
+  mouse_drag_modifier: "alt"
 
   # Sets the default options for when a new window is created. This also
   # changes the defaults for when the state change commands, like
@@ -341,9 +346,11 @@ window_behavior:
       maximized: false
 ```
 
+`tiling_layout` defaults to `manual`, and `mouse_drag_modifier` is unset by default. Set them as above to get Omarchy's behavior.
+
 ### Config: Binding modes
 
-Binding modes are used to modify keybindings while GlazeWM is running.
+Binding modes are used to modify keybindings while OmaWM is running.
 
 A binding mode can be enabled with `wm-enable-binding-mode --name <NAME>` and disabled with `wm-disable-binding-mode --name <NAME>`.
 
@@ -367,23 +374,23 @@ binding_modes:
 
 ## FAQ
 
-**Q: How do I run GlazeWM on startup?**
+**Q: How do I run OmaWM on startup?**
 
-Right-click the GlazeWM icon in the system tray and select "Run on system startup".
+Right-click the tray icon and select "Run on system startup".
 
-**Q: How can I create `<insert layout>`?**
+**Q: How do I make new windows split like in Omarchy?**
 
-You can create custom layouts by changing the tiling direction with `alt+v`. This changes where the next window is placed _in relation to the current window_. If the current window's direction is horizontal, the new window will be placed to the right of it. If it is vertical, it will be placed below it. This also applies when moving windows; the tiling direction of the stationary window will affect where the moved window will be placed.
+Set `window_behavior.tiling_layout` to `dwindle`. Each new window then takes half of the focused window, split along its longer side, and closing a window gives its space back to its neighbour. Use `swap --direction <left|right|up|down>` rather than `move` to rearrange windows without changing the layout.
 
-To have new windows automatically split the focused window along its longest side, set `window_behavior.tiling_layout` to `dwindle`. In this layout, use `swap --direction <left|right|up|down>` rather than `move` to rearrange windows without changing the layout.
+With the default `manual` layout, the tiling direction decides where the next window goes. Change it with `toggle-tiling-direction`. If the current window's direction is horizontal, the new window is placed to the right of it. If it is vertical, the new window is placed below it.
 
 **Q: Can I move and resize windows by holding a key and dragging with the mouse?**
 
-Yes, set `window_behavior.mouse_drag_modifier` to `alt`, `ctrl`, `shift`, or `win` (Windows-only). While holding the key, left-click moves and right-click resizes the window under the cursor.
+Yes, set `window_behavior.mouse_drag_modifier` to `alt`, `ctrl`, `shift`, or `win` (Windows-only). While holding the key, left-click moves and right-click resizes the window under the cursor. Dropping a tiling window on another one splits that window. While dragging is enabled, apps don't receive clicks made with the modifier held, such as Alt+click in VS Code.
 
 **Q: Why is a window that's running as admin not tiled?**
 
-Windows prevents regular apps from moving the windows of apps with higher privileges. GlazeWM ignores such windows, unless it's a signed build with UI access.
+Windows prevents regular apps from moving the windows of apps with higher privileges. OmaWM ignores such windows, unless it's a signed build with UI access.
 
 **Q: Is there a scratchpad?**
 
@@ -411,14 +418,12 @@ window_rules:
 
 Programs like Winlister or AutoHotkey's Window Spy can be useful for getting info about a window.
 
-**Q: How can I ignore GlazeWM's keybindings when `<insert application>` is focused?**
+**Q: How can I ignore OmaWM's keybindings when `<insert application>` is focused?**
 
-This isn't currently supported, however, the keybinding `alt+shift+p` in the default config is used to disable all other keybindings until `alt+shift+p` is pressed again.
+This isn't currently supported. However, the keybinding `alt+shift+p` in the default config disables all other keybindings until `alt+shift+p` is pressed again.
 
-[discord-badge]: https://img.shields.io/discord/1041662798196908052.svg?logo=discord&colorB=7289DA
-[discord-link]: https://discord.gg/ud6z3qjRvM
-[downloads-badge]: https://img.shields.io/github/downloads/glzr-io/glazewm/total?logo=github&logoColor=white
-[downloads-link]: https://github.com/glzr-io/glazewm/releases
-[issues-badge]: https://img.shields.io/badge/good_first_issues-7057ff
-[issues-link]: https://github.com/orgs/glzr-io/projects/4/views/1?sliceBy%5Bvalue%5D=good+first+issue
-[demo-video]: resources/assets/demo.webp
+## Credits and license
+
+OmaWM is based on [GlazeWM](https://github.com/glzr-io/glazewm) by glzr.io and its contributors. It has been modified from GlazeWM since December 2026, and the git history lists every change. Its tiling and keybindings follow [Omarchy](https://github.com/omacom/omarchy)'s Hyprland config.
+
+Like GlazeWM, OmaWM is licensed under the [GNU General Public License v3.0](LICENSE.md).
