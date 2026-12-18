@@ -8,7 +8,14 @@ use tokio::{
   sync::{broadcast, mpsc},
   task,
 };
-use tokio_tungstenite::{accept_async, tungstenite::Message};
+use tokio_tungstenite::{
+  accept_hdr_async,
+  tungstenite::{
+    handshake::server::{ErrorResponse, Request, Response},
+    http::StatusCode,
+    Message,
+  },
+};
 use tracing::{info, warn};
 use uuid::Uuid;
 use wm_common::{
@@ -92,7 +99,7 @@ impl IpcServer {
   ) -> anyhow::Result<()> {
     info!("Incoming IPC connection from: {}.", addr);
 
-    let ws_stream = accept_async(stream)
+    let ws_stream = accept_hdr_async(stream, check_origin)
       .await
       .context("Error during websocket handshake.")?;
 
@@ -414,5 +421,68 @@ impl IpcServer {
 impl Drop for IpcServer {
   fn drop(&mut self) {
     self.stop();
+  }
+}
+
+/// Rejects websocket handshakes from web pages.
+///
+/// Browsers attach an `Origin` header to websocket handshakes and don't
+/// apply the same-origin policy to them, so without this check any
+/// website could connect and run commands (including `shell-exec`).
+/// Native clients like the CLI send no `Origin`. Zebar's webviews are
+/// allowed through.
+#[allow(clippy::result_large_err, clippy::unnecessary_wraps)]
+fn check_origin(
+  request: &Request,
+  response: Response,
+) -> Result<Response, ErrorResponse> {
+  let origin = request
+    .headers()
+    .get("origin")
+    .map(|origin| origin.to_str().unwrap_or_default());
+
+  match origin {
+    None => Ok(response),
+    Some(origin) if is_allowed_origin(origin) => Ok(response),
+    Some(origin) => {
+      warn!("Rejected IPC connection with origin: {}.", origin);
+      let mut error =
+        ErrorResponse::new(Some("Origin not allowed.".into()));
+      *error.status_mut() = StatusCode::FORBIDDEN;
+      Err(error)
+    }
+  }
+}
+
+/// Origins used by Tauri webviews, which Zebar runs in.
+fn is_allowed_origin(origin: &str) -> bool {
+  matches!(
+    origin.trim_end_matches('/'),
+    "tauri://localhost"
+      | "http://tauri.localhost"
+      | "https://tauri.localhost"
+      | "asset://localhost"
+      | "http://asset.localhost"
+      | "https://asset.localhost"
+  )
+}
+
+#[cfg(test)]
+mod tests {
+  use super::is_allowed_origin;
+
+  #[test]
+  fn allows_tauri_origins() {
+    assert!(is_allowed_origin("http://tauri.localhost"));
+    assert!(is_allowed_origin("https://asset.localhost/"));
+    assert!(is_allowed_origin("tauri://localhost"));
+  }
+
+  #[test]
+  fn rejects_website_origins() {
+    assert!(!is_allowed_origin("https://example.com"));
+    assert!(!is_allowed_origin("http://localhost:3000"));
+    assert!(!is_allowed_origin("http://tauri.localhost.evil.com"));
+    assert!(!is_allowed_origin("null"));
   }
 }
