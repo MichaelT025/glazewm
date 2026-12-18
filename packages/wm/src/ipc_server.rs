@@ -39,13 +39,20 @@ pub struct IpcServer {
 }
 
 impl IpcServer {
-  pub async fn start() -> anyhow::Result<Self> {
+  pub fn start() -> anyhow::Result<Self> {
     let (message_tx, message_rx) = mpsc::unbounded_channel();
     let (event_tx, _event_rx) = broadcast::channel(16);
     let (unsubscribe_tx, _unsubscribe_rx) = broadcast::channel(16);
 
     let server_addr = format!("127.0.0.1:{DEFAULT_IPC_PORT}");
-    let server = TcpListener::bind(server_addr.clone()).await?;
+
+    // Use the standard library for creating the socket, since child
+    // processes don't inherit it on Windows (unlike with `tokio`).
+    // Otherwise, the port stays in use for as long as a child process is
+    // running, which prevents the WM from being started again.
+    let std_server = std::net::TcpListener::bind(&server_addr)?;
+    std_server.set_nonblocking(true)?;
+    let server = TcpListener::from_std(std_server)?;
     info!("IPC server started on: '{}'.", server_addr);
 
     let task = task::spawn(async move {

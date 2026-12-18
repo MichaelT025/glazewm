@@ -37,23 +37,33 @@ async fn main() -> anyhow::Result<()> {
         err
       );
 
-      let managed_windows =
-        managed_handles.into_iter().map(NativeWindow::from_handle);
-
-      for window in managed_windows {
-        if let Err(err) = window.show() {
-          tracing::warn!("Failed to show window: {:?}", err);
-        }
-
-        let _ = window.set_taskbar_visibility(true);
-        let _ = window.set_border_color(None);
-        let _ =
-          window.set_transparency(&OpacityValue::from_alpha(u8::MAX));
+      // COM gets initialized on the thread that does the cleanup, and
+      // uninitialized once that thread exits. If this was the main thread,
+      // then uninitializing would happen during process exit, where it can
+      // hang forever.
+      if std::thread::spawn(move || restore_windows(managed_handles))
+        .join()
+        .is_err()
+      {
+        tracing::warn!("Failed to run watcher cleanup.");
       }
     }
   }
 
   Ok(())
+}
+
+/// Shows the windows with the given handles and resets their effects.
+fn restore_windows(handles: Vec<isize>) {
+  for window in handles.into_iter().map(NativeWindow::from_handle) {
+    if let Err(err) = window.show() {
+      tracing::warn!("Failed to show window: {:?}", err);
+    }
+
+    let _ = window.set_taskbar_visibility(true);
+    let _ = window.set_border_color(None);
+    let _ = window.set_transparency(&OpacityValue::from_alpha(u8::MAX));
+  }
 }
 
 async fn query_initial_windows(
