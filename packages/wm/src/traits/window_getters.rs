@@ -1,7 +1,10 @@
 use std::cell::Ref;
 
 use ambassador::delegatable_trait;
-use wm_common::{ActiveDrag, DisplayState, WindowRuleConfig, WindowState};
+use wm_common::{
+  ActiveDrag, DisplayState, FloatingStateConfig, WindowRuleConfig,
+  WindowState,
+};
 use wm_platform::{LengthValue, NativeWindow, Rect, RectDelta};
 
 use crate::{
@@ -23,39 +26,19 @@ pub trait WindowGetters: CommonGetters {
   /// Gets the "toggled" window state based on the current state and a
   /// given target state.
   ///
-  /// This will return the first valid state in the following order:
-  /// 1. If the window is not currently in the target state, return the
-  ///    target state.
-  /// 2. The previous state exists if one exists (excluding minimized).
-  /// 3. The state from `window_behavior.initial_state` in the user config.
-  /// 4. Default to either floating/tiling depending on the current state.
+  /// See [`resolve_toggled_state`] for how the state is chosen.
   fn toggled_state(
     &self,
     target_state: WindowState,
     config: &UserConfig,
   ) -> WindowState {
-    let possible_states = [
-      Some(target_state),
-      self
-        .prev_state()
-        .filter(|state| *state != WindowState::Minimized),
-      Some(WindowState::default_from_config(&config.value)),
-    ];
-
-    // Return the first possible state with a different discriminant.
-    possible_states
-      .into_iter()
-      .find_map(|state| {
-        state.filter(|state| !self.state().is_same_state(state))
-      })
-      // Default to tiling from a non-tiling state, and floating from a
-      // tiling state.
-      .unwrap_or_else(|| match self.state() {
-        WindowState::Tiling => WindowState::Floating(
-          config.value.window_behavior.state_defaults.floating.clone(),
-        ),
-        _ => WindowState::Tiling,
-      })
+    resolve_toggled_state(
+      &self.state(),
+      target_state,
+      self.prev_state(),
+      WindowState::default_from_config(&config.value),
+      &config.value.window_behavior.state_defaults.floating,
+    )
   }
 
   fn native(&self) -> Ref<'_, NativeWindow>;
@@ -277,4 +260,113 @@ macro_rules! impl_window_getters {
       }
     }
   };
+}
+
+/// Resolves the state that a window in `current_state` should change to
+/// when `target_state` is toggled.
+///
+/// This will return the first valid state in the following order:
+/// 1. If the window is not currently in the target state, return the
+///    target state.
+/// 2. The previous state if one exists (excluding minimized). Fullscreen
+///    is only restored from minimized, since toggling a tiling or floating
+///    window would otherwise make it fullscreen again.
+/// 3. The `initial_state` from the user config.
+/// 4. Default to either floating/tiling depending on the current state.
+fn resolve_toggled_state(
+  current_state: &WindowState,
+  target_state: WindowState,
+  prev_state: Option<WindowState>,
+  initial_state: WindowState,
+  floating_defaults: &FloatingStateConfig,
+) -> WindowState {
+  let prev_state = prev_state.filter(|state| match state {
+    WindowState::Minimized => false,
+    WindowState::Fullscreen(_) => {
+      matches!(current_state, WindowState::Minimized)
+    }
+    _ => true,
+  });
+
+  // Return the first possible state with a different discriminant.
+  [Some(target_state), prev_state, Some(initial_state)]
+    .into_iter()
+    .flatten()
+    .find(|state| !current_state.is_same_state(state))
+    // Default to tiling from a non-tiling state, and floating from a
+    // tiling state.
+    .unwrap_or_else(|| match current_state {
+      WindowState::Tiling => {
+        WindowState::Floating(floating_defaults.clone())
+      }
+      _ => WindowState::Tiling,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+  use wm_common::{
+    FloatingStateConfig, FullscreenStateConfig, WindowState,
+  };
+
+  use super::resolve_toggled_state;
+
+  fn floating() -> WindowState {
+    WindowState::Floating(FloatingStateConfig::default())
+  }
+
+  fn fullscreen() -> WindowState {
+    WindowState::Fullscreen(FullscreenStateConfig::default())
+  }
+
+  /// Toggles `target` with an initial state of tiling.
+  fn toggle(
+    current: &WindowState,
+    target: WindowState,
+    prev: WindowState,
+  ) -> WindowState {
+    resolve_toggled_state(
+      current,
+      target,
+      Some(prev),
+      WindowState::Tiling,
+      &FloatingStateConfig::default(),
+    )
+  }
+
+  #[test]
+  fn toggling_fullscreen_restores_previous_state() {
+    assert_eq!(
+      toggle(&fullscreen(), fullscreen(), floating()),
+      floating()
+    );
+    assert_eq!(
+      toggle(&fullscreen(), fullscreen(), WindowState::Tiling),
+      WindowState::Tiling
+    );
+  }
+
+  #[test]
+  fn does_not_return_to_fullscreen_from_floating_or_tiling() {
+    assert_eq!(
+      toggle(&floating(), floating(), fullscreen()),
+      WindowState::Tiling
+    );
+    assert_eq!(
+      toggle(&WindowState::Tiling, WindowState::Tiling, fullscreen()),
+      floating()
+    );
+  }
+
+  #[test]
+  fn restores_fullscreen_from_minimized() {
+    assert_eq!(
+      toggle(
+        &WindowState::Minimized,
+        WindowState::Minimized,
+        fullscreen()
+      ),
+      fullscreen()
+    );
+  }
 }
