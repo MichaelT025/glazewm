@@ -216,6 +216,10 @@ keybindings:
   - commands: ['wm-toggle-pause']
     bindings: ['alt+shift+p']
 
+  # Show or hide a searchable list of all keybindings.
+  - commands: ['wm-toggle-keybindings']
+    bindings: ['lwin+k']
+
   # Change tiling direction. This determines where new tiling windows will
   # be inserted.
   - commands: ['toggle-tiling-direction']

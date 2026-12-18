@@ -142,6 +142,17 @@ keybindings:
     bindings: ["alt+shift+1"]
 ```
 
+Use `description` to change the text that the keybinding viewer shows for a keybinding:
+
+```yaml
+keybindings:
+  - commands: ["focus --workspace 1"]
+    bindings: ["alt+1"]
+    description: "Go to the browser"
+```
+
+Run the `wm-toggle-keybindings` command (bound to `lwin+k` in the default config) to show or hide the searchable keybinding viewer.
+
 **Full list of keys that can be used for keybindings:**
 
 <details>

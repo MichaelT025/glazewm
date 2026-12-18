@@ -22,7 +22,8 @@ use crate::{
     },
     general::{
       cycle_focus, disable_binding_mode, enable_binding_mode,
-      platform_sync, reload_config, shell_exec, toggle_pause,
+      platform_sync, reload_config, shell_exec, toggle_keybinding_viewer,
+      toggle_pause,
     },
     monitor::focus_monitor,
     window::{
@@ -92,11 +93,19 @@ impl WindowManager {
             self.state.is_paused,
           )
           .find(|kb_config| {
-            kb_config.bindings.contains(&keybinding_event.0)
+            kb_config.bindings.contains(&keybinding_event.keybinding)
           })
           .map(|kb_config| kb_config.commands.clone());
 
-        if let Some(commands) = commands {
+        if let Some(mut commands) = commands {
+          // Holding down the keybinding would otherwise open and close the
+          // keybinding viewer repeatedly.
+          if keybinding_event.is_repeat {
+            commands.retain(|command| {
+              *command != InvokeCommand::WmToggleKeybindings
+            });
+          }
+
           self.process_commands(&commands, None, config)?;
         }
 
@@ -775,6 +784,9 @@ impl WindowManager {
       InvokeCommand::WmTogglePause => {
         toggle_pause(state);
         Ok(())
+      }
+      InvokeCommand::WmToggleKeybindings => {
+        toggle_keybinding_viewer(state, config)
       }
     }
   }
