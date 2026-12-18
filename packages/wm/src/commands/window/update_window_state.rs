@@ -134,7 +134,8 @@ fn set_tiling(
       // The target parent might've been flattened.
       TilingLayout::Dwindle => workspace.tiling_children(),
     })
-    .queue_workspace_to_reorder(workspace);
+    .queue_workspace_to_reorder(workspace)
+    .queue_focused_effect_update();
 
   Ok(tiling_window.into())
 }
@@ -180,7 +181,10 @@ fn set_non_tiling(
       }
 
       window.set_state(target_state);
-      state.pending_sync.queue_container_to_redraw(window.clone());
+      state
+        .pending_sync
+        .queue_container_to_redraw(window.clone())
+        .queue_focused_effect_update();
 
       Ok(window.into())
     }
@@ -221,7 +225,8 @@ fn set_non_tiling(
         .pending_sync
         .queue_container_to_redraw(non_tiling_window.clone())
         .queue_containers_to_redraw(workspace.tiling_children())
-        .queue_workspace_to_reorder(workspace);
+        .queue_workspace_to_reorder(workspace)
+        .queue_focused_effect_update();
 
       Ok(non_tiling_window.into())
     }
