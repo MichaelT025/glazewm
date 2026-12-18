@@ -217,14 +217,14 @@ fn moving_to_workspace_removes_window_from_scratchpad() {
   wm.toggle_scratchpad();
 
   move_window_to_workspace(
-    wm.window("B"),
+    &wm.window("B"),
     WorkspaceTarget::Name("2".to_string()),
     &mut wm.state,
     &wm.config,
   )
   .unwrap();
 
-  assert!(wm.state.scratchpad_windows().is_empty());
+  assert_eq!(wm.state.scratchpad_windows(), vec![]);
   assert!(matches!(
     wm.window("B").state(),
     WindowState::Floating(FloatingStateConfig {
@@ -246,7 +246,7 @@ fn tiling_removes_window_from_scratchpad() {
   wm.set_state("B", WindowState::Tiling);
 
   assert_eq!(wm.layout(), "H[A B]");
-  assert!(wm.state.scratchpad_windows().is_empty());
+  assert_eq!(wm.state.scratchpad_windows(), vec![]);
 }
 
 #[test]

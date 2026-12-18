@@ -9,7 +9,7 @@ use crate::{
   },
   models::{Container, WorkspaceTarget},
   test_wm::TestWm,
-  traits::{CommonGetters, TilingSizeGetters, WindowGetters},
+  traits::{CommonGetters, TilingSizeGetters},
 };
 
 #[test]
@@ -212,7 +212,7 @@ fn moving_to_workspace_splits_last_focused_window() {
   for title in ["C", "B", "A"] {
     let window = wm.window(title);
     move_window_to_workspace(
-      window,
+      &window,
       WorkspaceTarget::Name("2".to_string()),
       &mut wm.state,
       &wm.config,
@@ -262,6 +262,7 @@ fn assert_valid(container: &Container, history: &[String]) {
 }
 
 #[test]
+#[allow(clippy::too_many_lines)]
 fn random_operations_keep_tree_valid() {
   for seed in 1..=60_u32 {
     let mut wm = TestWm::new(&[]);
@@ -345,10 +346,10 @@ fn random_operations_keep_tree_valid() {
           11 if wm.window(&title).is_tiling_window() => {
             let (x, y, width, height) = wm.rect(&title);
             let from = (
-              x + 1 + next(2) as i32 * (width - 2),
-              y + 1 + next(2) as i32 * (height - 2),
+              x + 1 + i32::try_from(next(2)).unwrap() * (width - 2),
+              y + 1 + i32::try_from(next(2)).unwrap() * (height - 2),
             );
-            let delta = next(400) as i32 - 200;
+            let delta = i32::try_from(next(400)).unwrap() - 200;
             wm.mouse_resize(
               &title,
               from,

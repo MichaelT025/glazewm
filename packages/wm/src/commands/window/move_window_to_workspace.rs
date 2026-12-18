@@ -18,7 +18,7 @@ use crate::{
 };
 
 pub fn move_window_to_workspace(
-  window: WindowContainer,
+  window: &WindowContainer,
   target: WorkspaceTarget,
   state: &mut WmState,
   config: &UserConfig,
@@ -42,8 +42,8 @@ pub fn move_window_to_workspace(
   }?;
 
   if let Some(target_workspace) = target_workspace {
-    remove_from_scratchpad(&window, state, config);
-    move_window_to_attached_workspace(&window, &target_workspace, state)?;
+    remove_from_scratchpad(window, state, config);
+    move_window_to_attached_workspace(window, &target_workspace, state)?;
   }
 
   Ok(())

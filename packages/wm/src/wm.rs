@@ -381,7 +381,7 @@ impl WindowManager {
 
             if let Some(direction) = &args.workspace_in_direction {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::Direction(direction.clone()),
                 state,
                 config,
@@ -390,7 +390,7 @@ impl WindowManager {
 
             if let Some(name) = &args.workspace {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::Name(name.clone()),
                 state,
                 config,
@@ -399,7 +399,7 @@ impl WindowManager {
 
             if args.next_active_workspace {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::NextActive,
                 state,
                 config,
@@ -408,7 +408,7 @@ impl WindowManager {
 
             if args.prev_active_workspace {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::PreviousActive,
                 state,
                 config,
@@ -417,7 +417,7 @@ impl WindowManager {
 
             if args.next_workspace {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::Next,
                 state,
                 config,
@@ -426,7 +426,7 @@ impl WindowManager {
 
             if args.prev_workspace {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::Previous,
                 state,
                 config,
@@ -435,7 +435,7 @@ impl WindowManager {
 
             if args.recent_workspace {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::Recent,
                 state,
                 config,
@@ -444,7 +444,7 @@ impl WindowManager {
 
             if args.next_active_workspace_on_monitor {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::NextActiveInMonitor,
                 state,
                 config,
@@ -453,7 +453,7 @@ impl WindowManager {
 
             if args.prev_active_workspace_on_monitor {
               move_window_to_workspace(
-                window,
+                &window,
                 WorkspaceTarget::PreviousActiveInMonitor,
                 state,
                 config,
