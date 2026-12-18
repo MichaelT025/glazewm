@@ -43,7 +43,10 @@ use windows::{
   },
 };
 
-use super::com::{IApplicationView, COM_INIT};
+use super::{
+  com::{IApplicationView, COM_INIT},
+  ProcessAccess,
+};
 use crate::{
   Color, CornerStyle, Delta, Dispatcher, LengthValue, OpacityValue, Point,
   Rect, RectDelta, WindowId, WindowZOrder,
@@ -121,6 +124,18 @@ impl NativeWindow {
       .ok_or_else(|| {
         crate::Error::Platform("Failed to parse process name.".to_string())
       })
+  }
+
+  /// Implements [`NativeWindowWindowsExt::is_controllable`].
+  pub(crate) fn is_controllable(&self) -> crate::Result<bool> {
+    let mut process_id = 0u32;
+
+    // SAFETY: `process_id` is valid for writes.
+    unsafe {
+      GetWindowThreadProcessId(self.hwnd(), Some(&raw mut process_id));
+    }
+
+    ProcessAccess::can_control(process_id)
   }
 
   /// Implements [`NativeWindow::frame`].

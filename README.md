@@ -381,6 +381,10 @@ To have new windows automatically split the focused window along its longest sid
 
 Yes, set `window_behavior.mouse_drag_modifier` to `alt`, `ctrl`, `shift`, or `win` (Windows-only). While holding the key, left-click moves and right-click resizes the window under the cursor.
 
+**Q: Why is a window that's running as admin not tiled?**
+
+Windows prevents regular apps from moving the windows of apps with higher privileges. GlazeWM ignores such windows, unless it's a signed build with UI access.
+
 **Q: Is there a scratchpad?**
 
 Yes, the `move-to-scratchpad` command adds the focused window to the scratchpad and hides it. Use `toggle-scratchpad` to show or hide its windows on top of the current workspace. Tiling a window or moving it to a workspace removes it from the scratchpad.

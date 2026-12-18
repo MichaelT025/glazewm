@@ -163,6 +163,17 @@ pub trait NativeWindowWindowsExt {
   /// This method is only available on Windows.
   fn class_name(&self) -> crate::Result<String>;
 
+  /// Gets whether the window can be moved, resized, and hidden.
+  ///
+  /// Windows blocks this for apps with higher privileges than the current
+  /// process (e.g. apps that are running as admin), unless the current
+  /// process has UI access.
+  ///
+  /// # Platform-specific
+  ///
+  /// This method is only available on Windows.
+  fn is_controllable(&self) -> crate::Result<bool>;
+
   /// Gets the window's frame, including the window's shadow borders.
   ///
   /// # Platform-specific
@@ -348,6 +359,10 @@ impl NativeWindowWindowsExt for NativeWindow {
 
   fn class_name(&self) -> crate::Result<String> {
     self.inner.class_name()
+  }
+
+  fn is_controllable(&self) -> crate::Result<bool> {
+    self.inner.is_controllable()
   }
 
   fn frame_with_shadows(&self) -> crate::Result<Rect> {
