@@ -17,6 +17,7 @@ pub(crate) use event_loop::*;
 pub(crate) use keyboard_hook::*;
 pub(crate) use mouse_drag_hook::*;
 pub(crate) use mouse_listener::*;
+pub use native_window::WindowPosBatch;
 pub(crate) use native_window::*;
 pub(crate) use process_access::*;
 pub(crate) use single_instance::*;
