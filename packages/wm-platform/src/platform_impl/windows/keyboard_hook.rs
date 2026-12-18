@@ -4,8 +4,10 @@ use windows::Win32::{
   Foundation::{HINSTANCE, LPARAM, LRESULT, WPARAM},
   UI::{
     Input::KeyboardAndMouse::{
-      GetKeyState, VK_LCONTROL, VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL,
-      VK_RMENU, VK_RSHIFT, VK_RWIN,
+      GetKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT,
+      KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY, VK_LCONTROL,
+      VK_LMENU, VK_LSHIFT, VK_LWIN, VK_RCONTROL, VK_RMENU, VK_RSHIFT,
+      VK_RWIN,
     },
     WindowsAndMessaging::{
       CallNextHookEx, SetWindowsHookExW, UnhookWindowsHookEx, HHOOK,
@@ -15,6 +17,9 @@ use windows::Win32::{
 };
 
 use crate::{Dispatcher, Key, KeyCode};
+
+/// Unassigned key code. Pressing it has no effect in any app.
+const UNASSIGNED_KEY: VIRTUAL_KEY = VIRTUAL_KEY(0xe8);
 
 /// Callback stored in [`HOOK`] for intercepting keyboard events.
 type HookCallback = Box<dyn Fn(KeyEvent) -> bool>;
@@ -177,6 +182,8 @@ impl KeyboardHook {
       is_keypress,
     };
 
+    let is_win_down = key_event.is_key_down(Key::Win);
+
     let should_intercept = HOOK.with(|state| {
       if let Some(callback) = state.take() {
         let result = callback(key_event);
@@ -188,15 +195,61 @@ impl KeyboardHook {
     });
 
     if should_intercept {
+      if is_win_down {
+        Self::suppress_start_menu();
+      }
+
       return LRESULT(1);
     }
 
     unsafe { CallNextHookEx(None, code, wparam, lparam) }
+  }
+
+  /// Prevents the start menu from opening after a key event is intercepted
+  /// while the Windows key is held.
+  ///
+  /// Windows opens the start menu when the Windows key is released without
+  /// another key being pressed. It doesn't know about the intercepted key,
+  /// so an unassigned key is pressed in its place. The hook ignores that
+  /// key, since it can't be converted to a [`Key`].
+  fn suppress_start_menu() {
+    let key_input = |flags| INPUT {
+      r#type: INPUT_KEYBOARD,
+      Anonymous: INPUT_0 {
+        ki: KEYBDINPUT {
+          wVk: UNASSIGNED_KEY,
+          dwFlags: flags,
+          ..Default::default()
+        },
+      },
+    };
+
+    let input = [
+      key_input(KEYBD_EVENT_FLAGS::default()),
+      key_input(KEYEVENTF_KEYUP),
+    ];
+
+    #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
+    unsafe {
+      SendInput(&input, std::mem::size_of::<INPUT>() as i32)
+    };
   }
 }
 
 impl Drop for KeyboardHook {
   fn drop(&mut self) {
     let _ = self.terminate();
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  /// The hook would treat the key as a key press by the user if it could
+  /// be converted.
+  #[test]
+  fn unassigned_key_is_ignored_by_hook() {
+    assert!(Key::try_from(KeyCode(UNASSIGNED_KEY.0)).is_err());
   }
 }

@@ -24,10 +24,8 @@ use windows::{
     System::LibraryLoader::GetModuleHandleW,
     UI::{
       Input::KeyboardAndMouse::{
-        GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD,
-        KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, VIRTUAL_KEY,
-        VK_BACK, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME, VK_LWIN, VK_NEXT,
-        VK_PRIOR, VK_RWIN, VK_UP,
+        VIRTUAL_KEY, VK_BACK, VK_DOWN, VK_END, VK_ESCAPE, VK_HOME,
+        VK_NEXT, VK_PRIOR, VK_UP,
       },
       WindowsAndMessaging::{
         CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW,
@@ -58,9 +56,6 @@ const SCROLL_STEP: f32 = 72.0;
 
 /// Margin in DIPs between the viewer and the edges of the monitor.
 const MONITOR_MARGIN: f32 = 48.0;
-
-/// Unassigned key code. Pressing it has no effect in any app.
-const UNASSIGNED_KEY: VIRTUAL_KEY = VIRTUAL_KEY(0xe8);
 
 thread_local! {
   /// State of the viewer's window. Only set on the window's own thread.
@@ -305,7 +300,6 @@ fn run_window(
   let window = NativeWindow::new(hwnd.0);
   let _ = window.set_corner_style(&CornerStyle::Rounded);
 
-  suppress_start_menu();
   unsafe { ShowWindow(hwnd, SW_SHOW) };
 
   if let Err(err) = window.focus() {
@@ -362,43 +356,6 @@ fn create_window(rect: &Rect) -> crate::Result<HWND> {
   }
 
   Ok(hwnd)
-}
-
-/// Prevents the start menu from opening if the viewer was opened with a
-/// keybinding that includes the Windows key.
-///
-/// Windows opens the start menu when the Windows key is released without
-/// another key being pressed. It doesn't know about the other key in the
-/// keybinding, since that gets intercepted.
-fn suppress_start_menu() {
-  let is_win_down = [VK_LWIN, VK_RWIN]
-    .iter()
-    .any(|key| unsafe { GetAsyncKeyState(key.0.into()) } < 0);
-
-  if !is_win_down {
-    return;
-  }
-
-  let key_input = |flags| INPUT {
-    r#type: INPUT_KEYBOARD,
-    Anonymous: INPUT_0 {
-      ki: KEYBDINPUT {
-        wVk: UNASSIGNED_KEY,
-        dwFlags: flags,
-        ..Default::default()
-      },
-    },
-  };
-
-  let input = [
-    key_input(KEYBD_EVENT_FLAGS::default()),
-    key_input(KEYEVENTF_KEYUP),
-  ];
-
-  #[allow(clippy::cast_possible_truncation, clippy::cast_possible_wrap)]
-  unsafe {
-    SendInput(&input, std::mem::size_of::<INPUT>() as i32)
-  };
 }
 
 /// Closes the window and returns focus to the previously focused window.
