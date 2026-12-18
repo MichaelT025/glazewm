@@ -5,7 +5,8 @@ use wm_platform::NativeWindow;
 
 use crate::{
   commands::{
-    container::set_focused_descendant, window::run_window_rules,
+    container::set_focused_descendant,
+    window::{run_window_rules, show_scratchpad},
     workspace::focus_workspace,
   },
   models::WorkspaceTarget,
@@ -74,11 +75,15 @@ pub fn handle_window_focused(
     if window.display_state() == DisplayState::Hidden {
       info!("Focusing off-screen window: {window}");
 
-      focus_workspace(
-        WorkspaceTarget::Name(workspace.config().name),
-        state,
-        config,
-      )?;
+      if workspace.is_scratchpad() {
+        show_scratchpad(Some(window.clone()), state, config)?;
+      } else {
+        focus_workspace(
+          WorkspaceTarget::Name(workspace.config().name),
+          state,
+          config,
+        )?;
+      }
     }
 
     // Update the WM's focus state.
@@ -93,7 +98,11 @@ pub fn handle_window_focused(
     )?;
 
     state.is_focus_synced = true;
-    state.pending_sync.queue_workspace_to_reorder(workspace);
+
+    // The window might've been moved to a different workspace.
+    if let Some(workspace) = window.workspace() {
+      state.pending_sync.queue_workspace_to_reorder(workspace);
+    }
 
     // Broadcast the focus change event.
     state.emit_event(WmEvent::FocusChanged {

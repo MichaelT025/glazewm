@@ -101,6 +101,10 @@ fn update_workspace_configs(
   let workspaces = state.workspaces();
 
   for workspace in &workspaces {
+    if workspace.is_scratchpad() {
+      continue;
+    }
+
     let monitor = workspace.monitor().context("No monitor.")?;
 
     let workspace_config = config

@@ -2,9 +2,11 @@ use anyhow::Context;
 use wm_common::WmEvent;
 use wm_platform::Direction;
 
-use super::{activate_workspace, deactivate_workspace, sort_workspaces};
+use super::{deactivate_workspace, sort_workspaces};
 use crate::{
-  commands::container::move_container_within_tree,
+  commands::{
+    container::move_container_within_tree, monitor::redraw_origin_monitor,
+  },
   models::Workspace,
   traits::{CommonGetters, PositionGetters, WindowGetters},
   user_config::UserConfig,
@@ -54,20 +56,7 @@ pub fn move_workspace_in_direction(
       .queue_container_to_redraw(workspace.clone())
       .queue_container_to_redraw(displayed_workspace);
 
-    match origin_monitor.child_count() {
-      0 => {
-        // Prevent origin monitor from having no workspaces.
-        activate_workspace(None, Some(origin_monitor), state, config)?;
-      }
-      _ => {
-        // Redraw the workspace on the origin monitor.
-        state.pending_sync.queue_container_to_redraw(
-          origin_monitor
-            .displayed_workspace()
-            .context("No displayed workspace.")?,
-        );
-      }
-    }
+    redraw_origin_monitor(&origin_monitor, state, config)?;
 
     // Get empty workspace to destroy (if one is found). Cannot destroy
     // empty workspaces if they're the only workspace on the monitor.

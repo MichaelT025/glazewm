@@ -203,6 +203,10 @@ fn command_description(command: &InvokeCommand) -> String {
       "Toggle fullscreen".to_string()
     }
     InvokeCommand::ToggleTiling => "Toggle tiling".to_string(),
+    InvokeCommand::MoveToScratchpad => "Move to scratchpad".to_string(),
+    InvokeCommand::ToggleScratchpad => {
+      "Show or hide scratchpad".to_string()
+    }
     InvokeCommand::ToggleTilingDirection => {
       "Change split direction".to_string()
     }
@@ -545,6 +549,8 @@ fn command_section(command: &InvokeCommand) -> SectionKind {
     | InvokeCommand::ToggleMinimized
     | InvokeCommand::ToggleTiling
     | InvokeCommand::Swap { .. }
+    | InvokeCommand::MoveToScratchpad
+    | InvokeCommand::ToggleScratchpad
     | InvokeCommand::WmCycleFocus { .. } => SectionKind::Windows,
   }
 }

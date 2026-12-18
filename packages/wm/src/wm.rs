@@ -29,9 +29,10 @@ use crate::{
     },
     monitor::focus_monitor,
     window::{
-      ignore_window, move_window_in_direction, move_window_to_workspace,
-      resize_window, set_window_position, set_window_size,
-      swap_window_in_direction, update_window_state, WindowPositionTarget,
+      ignore_window, move_to_scratchpad, move_window_in_direction,
+      move_window_to_workspace, resize_window, set_window_position,
+      set_window_size, swap_window_in_direction, toggle_scratchpad,
+      update_window_state, WindowPositionTarget,
     },
     workspace::{
       focus_workspace, move_workspace_in_direction,
@@ -307,7 +308,7 @@ impl WindowManager {
         }
 
         if let Some(container_id) = &args.container_id {
-          focus_container_by_id(container_id, state)?;
+          focus_container_by_id(container_id, state, config)?;
         }
 
         if let Some(name) = &args.workspace {
@@ -380,7 +381,7 @@ impl WindowManager {
 
             if let Some(direction) = &args.workspace_in_direction {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::Direction(direction.clone()),
                 state,
                 config,
@@ -389,7 +390,7 @@ impl WindowManager {
 
             if let Some(name) = &args.workspace {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::Name(name.clone()),
                 state,
                 config,
@@ -398,7 +399,7 @@ impl WindowManager {
 
             if args.next_active_workspace {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::NextActive,
                 state,
                 config,
@@ -407,7 +408,7 @@ impl WindowManager {
 
             if args.prev_active_workspace {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::PreviousActive,
                 state,
                 config,
@@ -416,7 +417,7 @@ impl WindowManager {
 
             if args.next_workspace {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::Next,
                 state,
                 config,
@@ -425,7 +426,7 @@ impl WindowManager {
 
             if args.prev_workspace {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::Previous,
                 state,
                 config,
@@ -434,7 +435,7 @@ impl WindowManager {
 
             if args.recent_workspace {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::Recent,
                 state,
                 config,
@@ -443,7 +444,7 @@ impl WindowManager {
 
             if args.next_active_workspace_on_monitor {
               move_window_to_workspace(
-                window.clone(),
+                &window,
                 WorkspaceTarget::NextActiveInMonitor,
                 state,
                 config,
@@ -452,7 +453,7 @@ impl WindowManager {
 
             if args.prev_active_workspace_on_monitor {
               move_window_to_workspace(
-                window,
+                &window,
                 WorkspaceTarget::PreviousActiveInMonitor,
                 state,
                 config,
@@ -464,6 +465,13 @@ impl WindowManager {
           _ => Ok(()),
         }
       }
+      InvokeCommand::MoveToScratchpad => {
+        match subject_container.as_window_container() {
+          Ok(window) => move_to_scratchpad(window, state, config),
+          _ => Ok(()),
+        }
+      }
+      InvokeCommand::ToggleScratchpad => toggle_scratchpad(state, config),
       InvokeCommand::MoveWorkspace { direction } => {
         let workspace =
           subject_container.workspace().context("No workspace.")?;

@@ -49,6 +49,8 @@ pub fn remove_monitor(
     });
   }
 
+  target_monitor.move_scratchpad_to_focus_end();
+
   detach_container(monitor.clone().into())?;
 
   state.emit_event(WmEvent::MonitorRemoved {

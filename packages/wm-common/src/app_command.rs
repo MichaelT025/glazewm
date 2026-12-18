@@ -160,6 +160,8 @@ pub enum InvokeCommand {
   Focus(InvokeFocusCommand),
   Ignore,
   Move(InvokeMoveCommand),
+  /// Adds the window to the scratchpad and hides it.
+  MoveToScratchpad,
   MoveWorkspace {
     #[clap(long)]
     direction: Direction,
@@ -236,6 +238,8 @@ pub enum InvokeCommand {
   ToggleMinimized,
   ToggleTiling,
   ToggleTilingDirection,
+  /// Shows or hides the windows in the scratchpad.
+  ToggleScratchpad,
   SetTilingDirection {
     #[clap(required = true)]
     tiling_direction: TilingDirection,

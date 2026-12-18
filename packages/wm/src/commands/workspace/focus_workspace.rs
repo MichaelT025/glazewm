@@ -4,7 +4,8 @@ use tracing::info;
 use super::activate_workspace;
 use crate::{
   commands::{
-    container::set_focused_descendant, workspace::deactivate_workspace,
+    container::set_focused_descendant, window::hide_scratchpad,
+    workspace::deactivate_workspace,
   },
   models::WorkspaceTarget,
   traits::CommonGetters,
@@ -64,6 +65,11 @@ pub fn focus_workspace(
 
     set_focused_descendant(&container_to_focus, None);
     state.pending_sync.queue_focus_change();
+
+    // The scratchpad doesn't stay open on the previous workspace.
+    if displayed_workspace.id() != target_workspace.id() {
+      hide_scratchpad(&displayed_workspace, state, config)?;
+    }
 
     // Display the workspace to switch focus to.
     state
