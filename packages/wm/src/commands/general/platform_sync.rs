@@ -12,7 +12,7 @@ use wm_platform::{CornerStyle, OpacityValue};
 use wm_platform::{Rect, WindowZOrder};
 
 use crate::{
-  models::{Container, WindowContainer},
+  models::{Container, WindowContainer, Workspace},
   traits::{CommonGetters, PositionGetters, WindowGetters},
   user_config::UserConfig,
   wm_state::WmState,
@@ -118,6 +118,10 @@ fn sync_focus(
 ///  * Focus has changed to a different window.
 ///  * Focused window's state has changed (e.g. tiling -> floating).
 ///  * Focused window has moved to a different workspace.
+///
+/// Fullscreen windows that cover the monitor are always included, so that
+/// they're raised above always-on-top windows while focused and lowered
+/// again once they lose focus.
 fn windows_to_bring_to_front(
   focused_container: &Container,
   state: &WmState,
@@ -170,10 +174,25 @@ fn windows_to_bring_to_front(
           .collect(),
         None => vec![],
       }
+      .into_iter()
+      .chain(
+        workspace
+          .descendants()
+          .filter_map(|descendant| descendant.as_window_container().ok())
+          .filter(covers_monitor),
+      )
+      .unique_by(CommonGetters::id)
+      .collect::<Vec<_>>()
     })
     .collect::<Vec<_>>();
 
   Ok(windows_to_bring_to_front)
+}
+
+/// Whether the window is fullscreen and covers the monitor. Maximized
+/// windows leave room for the taskbar and other app bars.
+fn covers_monitor(window: &WindowContainer) -> bool {
+  matches!(window.state(), WindowState::Fullscreen(config) if !config.maximized)
 }
 
 #[allow(clippy::too_many_lines)]
@@ -231,32 +250,12 @@ fn redraw_containers(
       .map(|(_, hide_corner)| hide_corner)
       .context("Monitor not found in hide corner map.")?;
 
-    // Whether the window should be shown above all other windows.
-    let z_order = match window.state() {
-      WindowState::Floating(config) if config.shown_on_top => {
-        WindowZOrder::TopMost
-      }
-      WindowState::Fullscreen(config) if config.shown_on_top => {
-        WindowZOrder::TopMost
-      }
-      _ if should_bring_to_front => {
-        let focused_descendant = workspace
-          .descendant_focus_order()
-          .next()
-          .and_then(|container| container.as_window_container().ok());
-
-        if let Some(focused_descendant) = focused_descendant {
-          if window.id() == focused_descendant.id() {
-            WindowZOrder::Normal
-          } else {
-            WindowZOrder::AfterWindow(focused_descendant.native().id())
-          }
-        } else {
-          WindowZOrder::Normal
-        }
-      }
-      _ => WindowZOrder::Normal,
-    };
+    let z_order = z_order_for(
+      window,
+      &workspace,
+      focused_container,
+      should_bring_to_front,
+    );
 
     // Set the z-order of the window.
     //
@@ -344,6 +343,49 @@ fn redraw_containers(
   }
 
   Ok(())
+}
+
+/// Gets the z-order to apply to a window that's being updated.
+fn z_order_for(
+  window: &WindowContainer,
+  workspace: &Workspace,
+  focused_container: &Container,
+  should_bring_to_front: bool,
+) -> WindowZOrder {
+  match window.state() {
+    WindowState::Floating(config) if config.shown_on_top => {
+      WindowZOrder::TopMost
+    }
+    WindowState::Fullscreen(config) if config.shown_on_top => {
+      WindowZOrder::TopMost
+    }
+    // Docks and other app bars are usually always on top. Keep the
+    // focused fullscreen window above them, like the taskbar hides
+    // for fullscreen apps.
+    _ if should_bring_to_front
+      && covers_monitor(window)
+      && window.id() == focused_container.id() =>
+    {
+      WindowZOrder::TopMost
+    }
+    _ if should_bring_to_front => {
+      let focused_descendant = workspace
+        .descendant_focus_order()
+        .next()
+        .and_then(|container| container.as_window_container().ok());
+
+      if let Some(focused_descendant) = focused_descendant {
+        if window.id() == focused_descendant.id() {
+          WindowZOrder::Normal
+        } else {
+          WindowZOrder::AfterWindow(focused_descendant.native().id())
+        }
+      } else {
+        WindowZOrder::Normal
+      }
+    }
+    _ => WindowZOrder::Normal,
+  }
 }
 
 fn reposition_window(
@@ -668,7 +710,7 @@ fn apply_transparency_effect(
 
 #[cfg(test)]
 mod tests {
-  use wm_common::FloatingStateConfig;
+  use wm_common::{FloatingStateConfig, FullscreenStateConfig};
   use wm_platform::Point;
 
   use super::*;
@@ -705,5 +747,65 @@ mod tests {
     let drag_order =
       windows_to_bring_to_front(&focused, &wm.state).unwrap();
     assert_eq!(drag_order, vec![dragged]);
+  }
+  #[test]
+  fn focused_fullscreen_window_is_raised_above_topmost_windows() {
+    let mut wm = TestWm::new(&["Tile", "Video"]);
+    wm.set_state(
+      "Video",
+      WindowState::Fullscreen(FullscreenStateConfig {
+        maximized: false,
+        shown_on_top: false,
+      }),
+    );
+    let tile = wm.window("Tile");
+    let video = wm.window("Video");
+    let workspace = video.workspace().unwrap();
+
+    wm.focus("Video");
+    wm.state.pending_sync.queue_focus_change();
+    let focused = video.clone().into();
+    assert!(windows_to_bring_to_front(&focused, &wm.state)
+      .unwrap()
+      .contains(&video));
+    assert_eq!(
+      z_order_for(&video, &workspace, &focused, true),
+      WindowZOrder::TopMost
+    );
+
+    // Loses topmost once another window on the workspace has focus.
+    wm.focus("Tile");
+    let focused = tile.clone().into();
+    assert!(windows_to_bring_to_front(&focused, &wm.state)
+      .unwrap()
+      .contains(&video));
+    assert_eq!(
+      z_order_for(&video, &workspace, &focused, true),
+      WindowZOrder::AfterWindow(tile.native().id())
+    );
+  }
+
+  #[test]
+  fn maximized_window_stays_below_topmost_windows() {
+    let mut wm = TestWm::new(&["Tile", "Video"]);
+    wm.set_state(
+      "Video",
+      WindowState::Fullscreen(FullscreenStateConfig {
+        maximized: true,
+        shown_on_top: false,
+      }),
+    );
+    wm.focus("Video");
+    wm.state.pending_sync.queue_focus_change();
+    let video = wm.window("Video");
+    let focused = video.clone().into();
+
+    assert!(!windows_to_bring_to_front(&focused, &wm.state)
+      .unwrap()
+      .contains(&video));
+    assert_eq!(
+      z_order_for(&video, &video.workspace().unwrap(), &focused, false),
+      WindowZOrder::Normal
+    );
   }
 }
