@@ -113,8 +113,22 @@ pub fn handle_window_moved_or_resized_end(
       } else {
         // Window is a temporary floating window that should be
         // reverted back to tiling.
-        let window = drop_as_tiling_window(window, state, config)?;
+        let result = drop_as_tiling_window(window, state, config);
+
+        // Clear the drag state even if the drop failed, otherwise every
+        // later event re-enters drag handling. The tiling conversion
+        // replaces the container, so clear it on the current instance
+        // too.
         window.set_active_drag(None);
+
+        if let Some(Ok(window)) = state
+          .container_by_id(window.id())
+          .map(|container| container.as_window_container())
+        {
+          window.set_active_drag(None);
+        }
+
+        result?;
       }
     }
     WindowContainer::TilingWindow(window) => {
@@ -223,9 +237,9 @@ fn drop_as_tiling_window(
     })?
     .context("No nearest container.")?;
 
-  let tiling_direction = target_parent.tiling_direction();
   let drop_position =
     drop_position(&mouse_pos, &nearest_container.to_rect()?);
+  let nearest_id = nearest_container.id();
 
   let moved_window = update_window_state(
     moved_window.clone().into(),
@@ -233,6 +247,25 @@ fn drop_as_tiling_window(
     state,
     config,
   )?;
+
+  // The tiling conversion re-inserts the window and can flatten split
+  // containers, which detaches containers captured above. Moving against
+  // a detached container fails with "No common ancestor" or orphans
+  // windows, so look the drop target up again in the current tree. If
+  // it's gone, leave the window where the conversion put it.
+  let Some((nearest_container, target_parent)) = state
+    .container_by_id(nearest_id)
+    .and_then(|container| container.as_tiling_container().ok())
+    .and_then(|container| {
+      let parent = container.parent()?.as_direction_container().ok()?;
+      Some((container, parent))
+    })
+  else {
+    tracing::warn!("Drop target was removed during tiling conversion.");
+    return Ok(moved_window);
+  };
+
+  let tiling_direction = target_parent.tiling_direction();
 
   if state.tiling_layout == TilingLayout::Dwindle {
     let (split_direction, free_half) = match drop_position {
