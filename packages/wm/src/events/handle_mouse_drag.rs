@@ -32,7 +32,7 @@ const MIN_FLOATING_HEIGHT: i32 = 140;
 /// `mouse_drag_modifier`.
 #[derive(Clone, Debug)]
 pub struct MouseDrag {
-  window_id: Uuid,
+  pub(crate) window_id: Uuid,
 
   /// Position of the cursor when the drag started.
   start_position: Point,

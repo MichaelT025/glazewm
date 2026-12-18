@@ -148,6 +148,17 @@ fn windows_to_bring_to_front(
         .and_then(|container| container.as_window_container().ok());
 
       match focused_descendant {
+        // A tile becomes floating while it is moved. Keep other floating
+        // windows in place during a modifier drag.
+        Some(focused)
+          if matches!(focused.state(), WindowState::Floating(_))
+            && state
+              .mouse_drag
+              .as_ref()
+              .is_some_and(|drag| drag.window_id == focused.id()) =>
+        {
+          vec![focused]
+        }
         Some(focused_descendant) => workspace
           .descendants()
           .filter_map(|descendant| descendant.as_window_container().ok())
@@ -657,4 +668,45 @@ fn apply_transparency_effect(
   };
 
   _ = window.native().set_transparency(transparency);
+}
+
+#[cfg(test)]
+mod tests {
+  use wm_common::FloatingStateConfig;
+  use wm_platform::Point;
+
+  use super::*;
+  use crate::{
+    events::{MouseDrag, MouseDragOperation},
+    test_wm::TestWm,
+  };
+
+  #[test]
+  fn modifier_drag_raises_only_the_dragged_floating_window() {
+    let mut wm = TestWm::new(&["Other floating window", "Dragged window"]);
+    for title in ["Other floating window", "Dragged window"] {
+      wm.set_state(
+        title,
+        WindowState::Floating(FloatingStateConfig::default()),
+      );
+    }
+    wm.focus("Dragged window");
+    let dragged = wm.window("Dragged window");
+    let focused = dragged.clone().into();
+    let other = wm.window("Other floating window");
+
+    let normal_order =
+      windows_to_bring_to_front(&focused, &wm.state).unwrap();
+    assert!(normal_order.contains(&other));
+
+    wm.state.mouse_drag = Some(MouseDrag::new(
+      dragged.id(),
+      Point { x: 0, y: 0 },
+      MouseDragOperation::Move { start: None },
+    ));
+
+    let drag_order =
+      windows_to_bring_to_front(&focused, &wm.state).unwrap();
+    assert_eq!(drag_order, vec![dragged]);
+  }
 }
