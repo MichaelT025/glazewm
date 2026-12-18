@@ -454,11 +454,15 @@ fn check_origin(
   }
 }
 
-/// Origins used by Tauri webviews, which Zebar runs in.
+/// Origins of local webviews that are allowed to connect.
+///
+/// Zebar serves its widgets from an asset server on a fixed port. The
+/// remaining origins are the ones that Tauri webviews use by default.
 fn is_allowed_origin(origin: &str) -> bool {
   matches!(
     origin.trim_end_matches('/'),
-    "tauri://localhost"
+    "http://127.0.0.1:6124"
+      | "tauri://localhost"
       | "http://tauri.localhost"
       | "https://tauri.localhost"
       | "asset://localhost"
@@ -472,6 +476,11 @@ mod tests {
   use super::is_allowed_origin;
 
   #[test]
+  fn allows_zebar_origin() {
+    assert!(is_allowed_origin("http://127.0.0.1:6124"));
+  }
+
+  #[test]
   fn allows_tauri_origins() {
     assert!(is_allowed_origin("http://tauri.localhost"));
     assert!(is_allowed_origin("https://asset.localhost/"));
@@ -482,6 +491,8 @@ mod tests {
   fn rejects_website_origins() {
     assert!(!is_allowed_origin("https://example.com"));
     assert!(!is_allowed_origin("http://localhost:3000"));
+    assert!(!is_allowed_origin("http://127.0.0.1:3000"));
+    assert!(!is_allowed_origin("http://127.0.0.1:61240"));
     assert!(!is_allowed_origin("http://tauri.localhost.evil.com"));
     assert!(!is_allowed_origin("null"));
   }
