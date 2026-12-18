@@ -316,7 +316,7 @@ fn redraw_containers(
     let batchable = is_visible
       && matches!(window.display_state(), DisplayState::Shown)
       && window.active_drag().is_none()
-      && !window.has_pending_dpi_adjustment()
+      && !needs_dpi_scale_correction(window)
       && matches!(
         window.state(),
         WindowState::Tiling | WindowState::Floating(_)
