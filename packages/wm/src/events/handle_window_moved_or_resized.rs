@@ -329,16 +329,24 @@ pub fn handle_window_moved_or_resized(
     }
 
     match window.state() {
-      WindowState::Fullscreen(_) => {
+      WindowState::Fullscreen(fullscreen) => {
         // Window is no longer maximized/fullscreen and should be restored.
         tracing::info!("Restoring window from fullscreen: {window}");
 
-        update_window_state(
-          window.clone(),
-          window.toggled_state(window.state(), config),
-          state,
-          config,
-        )?;
+        let target_state = window.toggled_state(window.state(), config);
+
+        // If the app exited fullscreen by itself (e.g. a game switching to
+        // windowed mode), keep the frame that it chose. Its existing
+        // floating placement might've been derived from its fullscreen
+        // frame.
+        if !fullscreen.maximized
+          && matches!(target_state, WindowState::Floating(_))
+        {
+          window.set_floating_placement(frame_position);
+          window.set_has_custom_floating_placement(true);
+        }
+
+        update_window_state(window.clone(), target_state, state, config)?;
       }
       WindowState::Floating(_) => {
         if let WindowContainer::NonTilingWindow(window) = window {
