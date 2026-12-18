@@ -149,6 +149,24 @@ impl Workspace {
     Ok(multi_window_rect.union(&single_window_rect))
   }
 
+  /// Gets whether a window with the given frame should enter fullscreen.
+  ///
+  /// This is the case if the frame either exceeds the workspace bounds on
+  /// all sides, or covers the entire monitor. The latter is needed for
+  /// detecting fullscreen apps when an outer gap is 0px, since the frame
+  /// can never exceed the workspace on that side.
+  pub fn is_fullscreen_frame(&self, frame: &Rect) -> anyhow::Result<bool> {
+    let workspace_rect = self.max_workspace_rect()?;
+    let monitor_rect = self.monitor().context("No monitor.")?.to_rect()?;
+
+    // If the workspace itself covers the monitor, then a regular tiling
+    // window can have the same frame as a fullscreen window.
+    let covers_monitor = !workspace_rect.contains_rect(&monitor_rect)
+      && frame.contains_rect(&monitor_rect);
+
+    Ok(covers_monitor || frame.inset(1).contains_rect(&workspace_rect))
+  }
+
   pub fn to_dto(&self) -> anyhow::Result<ContainerDto> {
     let rect = self.to_rect()?;
     let config = self.config();
