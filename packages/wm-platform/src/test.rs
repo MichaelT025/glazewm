@@ -5,6 +5,7 @@ extern crate libtest_mimic_collect;
 
 mod dispatcher;
 mod display;
+mod display_listener;
 mod error;
 mod event_loop;
 mod keybinding_listener;
@@ -20,6 +21,7 @@ mod window_listener;
 
 pub use dispatcher::*;
 pub use display::*;
+pub use display_listener::*;
 pub use error::*;
 pub use event_loop::*;
 pub use keybinding_listener::*;
