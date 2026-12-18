@@ -1,9 +1,9 @@
 use anyhow::Context;
 
-use super::flatten_split_container;
+use super::{distribute_tiling_size, flatten_single_child_parents};
 use crate::{
   models::Container,
-  traits::{CommonGetters, TilingSizeGetters, MIN_TILING_SIZE},
+  traits::{CommonGetters, TilingSizeGetters},
 };
 
 /// Removes a container from the tree.
@@ -12,16 +12,9 @@ use crate::{
 /// fill the freed up space. Will flatten empty parent split containers.
 #[allow(clippy::needless_pass_by_value)]
 pub fn detach_container(child_to_remove: Container) -> anyhow::Result<()> {
-  // Flatten the parent split container if it'll be empty after removing
-  // the child.
-  if let Some(split_parent) = child_to_remove
-    .parent()
-    .and_then(|parent| parent.as_split().cloned())
-  {
-    if split_parent.child_count() == 1 {
-      flatten_split_container(split_parent)?;
-    }
-  }
+  // Flatten parent split containers that'll be empty after removing the
+  // child.
+  flatten_single_child_parents(&child_to_remove)?;
 
   let parent = child_to_remove.parent().context("No parent.")?;
 
@@ -39,20 +32,11 @@ pub fn detach_container(child_to_remove: Container) -> anyhow::Result<()> {
   if let Ok(child_to_remove) = child_to_remove.as_tiling_container() {
     let tiling_siblings = parent.tiling_children().collect::<Vec<_>>();
 
-    // TODO: Share logic with `resize_tiling_container`.
-    let available_size =
-      tiling_siblings.iter().fold(0.0, |sum, container| {
-        sum + container.tiling_size() - MIN_TILING_SIZE
-      });
-
     // Adjust size of the siblings based on the freed up space.
-    for sibling in &tiling_siblings {
-      let resize_factor =
-        (sibling.tiling_size() - MIN_TILING_SIZE) / available_size;
-
-      let size_delta = resize_factor * child_to_remove.tiling_size();
-      sibling.set_tiling_size(sibling.tiling_size() + size_delta);
-    }
+    distribute_tiling_size(
+      &tiling_siblings,
+      child_to_remove.tiling_size(),
+    );
   }
 
   Ok(())

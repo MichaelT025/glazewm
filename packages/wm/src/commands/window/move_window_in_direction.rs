@@ -1,12 +1,13 @@
 use anyhow::Context;
-use wm_common::{TilingDirection, WindowState};
+use wm_common::{TilingDirection, TilingLayout, WindowState};
 use wm_platform::{Direction, Rect};
 
 use crate::{
   commands::container::{
     flatten_child_split_containers, flatten_split_container,
-    move_container_within_tree, resize_tiling_container,
-    set_focused_descendant, wrap_in_split_container,
+    insertion_target_beside, move_container_within_tree,
+    resize_tiling_container, set_focused_descendant,
+    wrap_in_split_container,
   },
   models::{
     DirectionContainer, Monitor, NonTilingWindow, SplitContainer,
@@ -206,7 +207,9 @@ fn move_to_sibling_container(
   Ok(())
 }
 
-fn move_to_workspace_in_direction(
+/// Moves the window to the displayed workspace of the monitor in the given
+/// direction. No-op if there is no such monitor.
+pub fn move_to_workspace_in_direction(
   window_to_move: &WindowContainer,
   direction: &Direction,
   state: &mut WmState,
@@ -239,9 +242,24 @@ fn move_to_workspace_in_direction(
       window_to_move.set_insertion_target(None);
     }
 
-    let target_index = match direction {
-      Direction::Down | Direction::Right => 0,
-      _ => target_workspace.child_count(),
+    let insertion_sibling = target_workspace
+      .descendant_in_direction(&direction.inverse())
+      .filter(|_| {
+        window_to_move.is_tiling_window()
+          && state.tiling_layout == TilingLayout::Dwindle
+      });
+
+    let (target_parent, target_index) = match insertion_sibling {
+      Some(sibling) => {
+        insertion_target_beside(&sibling.into(), state.tiling_layout)?
+      }
+      None => (
+        target_workspace.clone().into(),
+        match direction {
+          Direction::Down | Direction::Right => 0,
+          _ => target_workspace.child_count(),
+        },
+      ),
     };
 
     // Focus should be reassigned within the original workspace after the
@@ -252,7 +270,7 @@ fn move_to_workspace_in_direction(
 
     move_container_within_tree(
       &window_to_move.clone().into(),
-      &target_workspace.clone().into(),
+      &target_parent,
       target_index,
       state,
     )?;
@@ -327,7 +345,10 @@ fn invert_workspace_tiling_direction(
   // Workspace might have redundant split containers after the tiling
   // direction change. For example, V[H[1 2] 3] where container 3 is moved
   // up results in H[3 H[1 2]], and needs to be flattened to H[3 1 2].
-  flatten_child_split_containers(&workspace.clone().into())?;
+  flatten_child_split_containers(
+    &workspace.clone().into(),
+    state.tiling_layout,
+  )?;
 
   // Resize the window such that the split container and window are each
   // 0.5.

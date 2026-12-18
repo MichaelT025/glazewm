@@ -27,22 +27,34 @@ pub fn resize_tiling_container(
   let size_delta = clamped_target_size - container_to_resize.tiling_size();
   container_to_resize.set_tiling_size(clamped_target_size);
 
-  // Get available tiling size amongst siblings.
-  let available_size =
-    tiling_siblings.iter().fold(0.0, |sum, container| {
-      sum + container.tiling_size() - MIN_TILING_SIZE
-    });
+  distribute_tiling_size(&tiling_siblings, -size_delta);
+}
 
-  // Distribute the available tiling size amongst its siblings.
-  for sibling in &tiling_siblings {
-    // Get percentage of resize that affects this container. Siblings are
-    // resized in proportion to their current size (i.e. larger containers
-    // are shrunk more).
-    let resize_factor =
-      (sibling.tiling_size() - MIN_TILING_SIZE) / available_size;
+/// Grows or shrinks containers by a total of `size_delta`.
+///
+/// Containers are resized in proportion to their current size (i.e. larger
+/// containers are shrunk more).
+pub fn distribute_tiling_size(
+  containers: &[TilingContainer],
+  size_delta: f32,
+) {
+  // Get available tiling size amongst the containers.
+  let available_size = containers.iter().fold(0.0, |sum, container| {
+    sum + container.tiling_size() - MIN_TILING_SIZE
+  });
 
-    let size_delta = resize_factor * size_delta;
+  for container in containers {
+    // Get percentage of resize that affects this container. This can't be
+    // based on the current size if all containers have the minimum size.
+    #[allow(clippy::cast_precision_loss)]
+    let resize_factor = if available_size > f32::EPSILON {
+      (container.tiling_size() - MIN_TILING_SIZE) / available_size
+    } else {
+      1. / containers.len() as f32
+    };
 
-    sibling.set_tiling_size(sibling.tiling_size() - size_delta);
+    container.set_tiling_size(
+      container.tiling_size() + resize_factor * size_delta,
+    );
   }
 }

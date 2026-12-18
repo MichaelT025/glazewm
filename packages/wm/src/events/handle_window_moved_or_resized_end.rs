@@ -1,12 +1,16 @@
 use anyhow::Context;
 use wm_common::{
-  try_warn, FullscreenStateConfig, TilingDirection, WindowState,
+  try_warn, FullscreenStateConfig, TilingDirection, TilingLayout,
+  WindowState,
 };
 use wm_platform::{LengthValue, Point, Rect};
 
 use crate::{
   commands::{
-    container::{move_container_within_tree, wrap_in_split_container},
+    container::{
+      move_container_within_tree, split_in_half, wrap_in_split_container,
+      SplitHalf,
+    },
     window::{set_window_size, update_window_state},
   },
   events::update_floating_window_position,
@@ -229,6 +233,39 @@ fn drop_as_tiling_window(
     state,
     config,
   )?;
+
+  if state.tiling_layout == TilingLayout::Dwindle {
+    let (split_direction, free_half) = match drop_position {
+      DropPosition::Left => {
+        (TilingDirection::Horizontal, SplitHalf::First)
+      }
+      DropPosition::Right => {
+        (TilingDirection::Horizontal, SplitHalf::Second)
+      }
+      DropPosition::Top => (TilingDirection::Vertical, SplitHalf::First),
+      DropPosition::Bottom => {
+        (TilingDirection::Vertical, SplitHalf::Second)
+      }
+    };
+
+    let (target_parent, target_index) =
+      split_in_half(&nearest_container, split_direction, free_half)?;
+
+    move_container_within_tree(
+      &moved_window.clone().into(),
+      &target_parent,
+      target_index,
+      state,
+    )?;
+
+    // The window might've been in a different part of the layout before
+    // the drop, so redraw everything.
+    state.pending_sync.queue_container_to_redraw(
+      moved_window.workspace().context("No workspace.")?,
+    );
+
+    return Ok(moved_window);
+  }
 
   let should_split = nearest_container.is_tiling_window()
     && match tiling_direction {

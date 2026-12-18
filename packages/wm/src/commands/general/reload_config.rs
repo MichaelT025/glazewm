@@ -26,6 +26,7 @@ pub fn reload_config(
 
   // Re-evaluate user config file and set its values in state.
   config.reload()?;
+  state.tiling_layout = config.value.window_behavior.tiling_layout;
 
   // Re-run window rules on all active windows.
   for window in state.windows() {
