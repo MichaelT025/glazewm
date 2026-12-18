@@ -849,6 +849,22 @@ impl WindowManager {
       tracing::warn!("Failed to run shutdown commands: {:?}", err);
     }
 
+    // Restore title bars hidden by the `hide_title_bar` effect. This only
+    // runs when the effect is enabled, since adding a frame to windows
+    // that never had one would change how they look.
+    #[cfg(target_os = "windows")]
+    {
+      let effects = &config.value.window_effects;
+
+      if effects.focused_window.hide_title_bar.enabled
+        || effects.other_windows.hide_title_bar.enabled
+      {
+        for window in self.state.windows() {
+          let _ = window.native().set_title_bar_visibility(true);
+        }
+      }
+    }
+
     // Emit remaining WM events before exiting.
     while let Ok(wm_event) = self.event_rx.try_recv() {
       tracing::info!(
