@@ -213,6 +213,11 @@ impl MouseListener {
       }
     };
 
+    // Track button state before filtering, so that `pressed_buttons` is
+    // correct even when button events aren't subscribed to (e.g. only
+    // `Move` and `LeftButtonUp` are enabled).
+    callback_data.pressed.update(event_kind);
+
     if !enabled_events.contains(&event_kind) {
       return Ok(());
     }
@@ -232,8 +237,6 @@ impl MouseListener {
     if !should_emit {
       return Ok(());
     }
-
-    callback_data.pressed.update(event_kind);
 
     let mouse_event = match event_kind {
       MouseEventKind::LeftButtonDown => MouseEvent::ButtonDown {
