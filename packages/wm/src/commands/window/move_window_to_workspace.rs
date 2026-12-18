@@ -25,6 +25,17 @@ pub fn move_window_to_workspace(
 ) -> anyhow::Result<()> {
   let current_workspace = window.workspace().context("No workspace.")?;
 
+  // The window is already on the target workspace. Return early, since
+  // `general.toggle_workspace_on_refocus` would otherwise resolve the
+  // target to the most recently focused workspace. The option only applies
+  // to focusing a workspace.
+  if matches!(
+    &target,
+    WorkspaceTarget::Name(name) if *name == current_workspace.config().name
+  ) {
+    return Ok(());
+  }
+
   let (target_workspace_name, target_workspace) =
     state.workspace_by_target(&current_workspace, target, config)?;
 
@@ -166,4 +177,33 @@ pub fn move_window_to_attached_workspace(
     .queue_workspace_to_reorder(target_workspace.clone());
 
   Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+  use crate::test_wm::TestWm;
+
+  #[test]
+  fn moving_to_current_workspace_is_unaffected_by_workspace_toggle() {
+    let mut wm = TestWm::new(&["Window"]);
+    wm.config.value.general.toggle_workspace_on_refocus = true;
+    wm.state.recent_workspace_name = Some("2".to_string());
+
+    let window = wm.window("Window");
+    let workspace = window.workspace().unwrap();
+
+    move_window_to_workspace(
+      &window,
+      WorkspaceTarget::Name(workspace.config().name),
+      &mut wm.state,
+      &wm.config,
+    )
+    .unwrap();
+
+    assert_eq!(
+      wm.window("Window").workspace().map(|parent| parent.id()),
+      Some(workspace.id())
+    );
+  }
 }
