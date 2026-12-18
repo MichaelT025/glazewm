@@ -736,6 +736,8 @@ fn collapse_rows(
 
 #[cfg(test)]
 mod tests {
+  use std::fmt::Write;
+
   use super::*;
 
   /// Test accent color used for viewer content.
@@ -862,7 +864,7 @@ mod tests {
   #[test]
   fn test_labels_order_and_custom_description() {
     let config = parse_config(
-      r#"
+      r"
 keybindings:
   - commands: ['shell-exec notepad']
     bindings: ['shift+ctrl+alt+lwin+oem_question']
@@ -875,7 +877,7 @@ keybindings:
     bindings: ['alt+oem_minus']
   - commands: ['focus --workspace 3']
     bindings: ['alt+space']
-"#,
+",
     );
 
     let content = keybinding_viewer_content(&config, TEST_ACCENT_COLOR);
@@ -988,7 +990,7 @@ keybindings:
   #[test]
   fn test_grouping_with_binding_modes() {
     let config = parse_config(
-      r#"
+      r"
 binding_modes:
   - name: resize
     keybindings:
@@ -1012,7 +1014,7 @@ keybindings:
     bindings: ['e']
   - commands: ['move --workspace 2']
     bindings: ['f']
-"#,
+",
     );
 
     let content = keybinding_viewer_content(&config, TEST_ACCENT_COLOR);
@@ -1059,13 +1061,13 @@ keybindings:
   #[test]
   fn test_move_and_focus_workspace_rule() {
     let config = parse_config(
-      r#"
+      r"
 keybindings:
   - commands: ['move --workspace 3', 'focus --workspace 3']
     bindings: ['alt+shift+3']
   - commands: ['focus --workspace 3']
     bindings: ['alt+3']
-"#,
+",
     );
 
     let content = keybinding_viewer_content(&config, TEST_ACCENT_COLOR);
@@ -1082,14 +1084,18 @@ keybindings:
   fn test_digit_range_collapse() {
     let mut yaml = String::from("keybindings:\n");
     for digit in 1..=9 {
-      yaml.push_str(&format!(
-        "  - commands: ['focus --workspace {digit}']\n    bindings: ['alt+{digit}']\n"
-      ));
+      writeln!(
+        yaml,
+        "  - commands: ['focus --workspace {digit}']\n    bindings: ['alt+{digit}']"
+      )
+      .unwrap();
     }
     for digit in 1..=3 {
-      yaml.push_str(&format!(
-        "  - commands: ['move --workspace {digit}']\n    bindings: ['alt+shift+{digit}']\n"
-      ));
+      writeln!(
+        yaml,
+        "  - commands: ['move --workspace {digit}']\n    bindings: ['alt+shift+{digit}']"
+      )
+      .unwrap();
     }
 
     let config = parse_config(&yaml);
@@ -1121,7 +1127,7 @@ keybindings:
     .expect("Failed to parse sample config.");
 
     let content = keybinding_viewer_content(&config, TEST_ACCENT_COLOR);
-    assert!(!content.sections.is_empty());
+    assert_ne!(content.sections.len(), 0);
 
     for section in &content.sections {
       assert!(
