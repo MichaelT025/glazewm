@@ -349,7 +349,10 @@ pub struct WindowRuleConfig {
 }
 
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
-#[serde(default, rename_all(serialize = "camelCase"))]
+// Unknown fields are rejected, since a misspelled field (e.g.
+// `window-process`) would otherwise leave an empty matcher that matches
+// every window.
+#[serde(default, deny_unknown_fields, rename_all(serialize = "camelCase"))]
 pub struct WindowMatchConfig {
   pub window_process: Option<MatchType>,
   pub window_class: Option<MatchType>,

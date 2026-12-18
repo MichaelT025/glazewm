@@ -395,3 +395,26 @@ impl UserConfig {
     })
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use wm_common::WindowMatchConfig;
+
+  #[test]
+  fn window_match_accepts_known_fields() {
+    let config = serde_yaml::from_str::<WindowMatchConfig>(
+      "{ window_process: { equals: 'Spotify' } }",
+    );
+
+    assert!(config.is_ok());
+  }
+
+  #[test]
+  fn window_match_rejects_misspelled_fields() {
+    let config = serde_yaml::from_str::<WindowMatchConfig>(
+      "{ window-process: { equals: 'Spotify' } }",
+    );
+
+    assert!(config.is_err());
+  }
+}
