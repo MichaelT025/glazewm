@@ -1,10 +1,12 @@
 use anyhow::Context;
 use tracing::{info, warn};
 #[cfg(target_os = "windows")]
-use wm_common::{HideMethod, ParsedConfig};
+use wm_common::{
+  HideMethod, ParsedConfig, WindowEffectConfig, WindowEffectsConfig,
+};
 use wm_common::{WindowRuleEvent, WmEvent};
 #[cfg(target_os = "windows")]
-use wm_platform::NativeWindowWindowsExt;
+use wm_platform::{CornerStyle, NativeWindowWindowsExt, OpacityValue};
 
 use crate::{
   commands::{window::run_window_rules, workspace::sort_workspaces},
@@ -193,6 +195,40 @@ fn update_window_effects(
 
     for window in unfocused_windows {
       _ = window.native().set_border_color(None);
+    }
+  }
+
+  // Other effects are no longer applied once they're disabled for both
+  // focused and unfocused windows, so reset them to the system defaults.
+  let is_newly_disabled = |is_enabled: fn(&WindowEffectConfig) -> bool| {
+    let is_any_enabled = |effects: &WindowEffectsConfig| {
+      is_enabled(&effects.focused_window)
+        || is_enabled(&effects.other_windows)
+    };
+
+    is_any_enabled(old_window_effects) && !is_any_enabled(window_effects)
+  };
+
+  let should_reset_transparency =
+    is_newly_disabled(|effect| effect.transparency.enabled);
+  let should_reset_corners =
+    is_newly_disabled(|effect| effect.corner_style.enabled);
+  let should_reset_title_bar =
+    is_newly_disabled(|effect| effect.hide_title_bar.enabled);
+
+  for window in state.windows() {
+    if should_reset_transparency {
+      _ = window
+        .native()
+        .set_transparency(&OpacityValue::from_alpha(u8::MAX));
+    }
+
+    if should_reset_corners {
+      _ = window.native().set_corner_style(&CornerStyle::Default);
+    }
+
+    if should_reset_title_bar {
+      _ = window.native().set_title_bar_visibility(true);
     }
   }
 
