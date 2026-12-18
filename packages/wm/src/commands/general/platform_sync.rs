@@ -472,7 +472,7 @@ fn reposition_window(
 
       // Set visibility based on the hide method.
       if config.value.general.hide_method == HideMethod::Cloak {
-        window.native().set_cloaked(!is_visible)?;
+        set_cloaked_or_hidden(window, is_visible)?;
       } else if is_visible {
         window.native().show()?;
       } else {
@@ -481,6 +481,32 @@ fn reposition_window(
 
       position_result?;
     }
+  }
+
+  Ok(())
+}
+
+/// Shows or hides a window through cloaking.
+///
+/// Some windows can't be cloaked, since the Windows shell fails to look
+/// them up. These are hidden with [`HideMethod::Hide`] instead, as they
+/// would otherwise stay visible when switching workspaces.
+#[cfg(target_os = "windows")]
+fn set_cloaked_or_hidden(
+  window: &WindowContainer,
+  is_visible: bool,
+) -> anyhow::Result<()> {
+  let cloak_result = window.native().set_cloaked(!is_visible);
+
+  if is_visible {
+    // The window might not have been cloaked when it got hidden, so check
+    // whether it's actually visible.
+    if !window.native().is_visible()? {
+      window.native().show()?;
+    }
+  } else if let Err(err) = cloak_result {
+    tracing::debug!("Hiding window that can't be cloaked: {}", err);
+    window.native().hide()?;
   }
 
   Ok(())
