@@ -1,5 +1,5 @@
 <project_overview>
-GlazeWM is a window manager for macOS and Windows, written in Rust.
+OmaWM is a tiling window manager for Windows, written in Rust, that follows Omarchy's Hyprland config. It's a fork of GlazeWM (remote `upstream`). Binaries, install paths, the config folder (`%userprofile%\.glzr\glazewm`) and `GLAZEWM_CONFIG_PATH` still use GlazeWM's names. GlazeWM's macOS code remains but is untested. Keep it compiling, since CI lints it.
 
 Crate structure:
 
