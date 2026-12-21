@@ -85,8 +85,8 @@ impl WindowManager {
     let state = &mut self.state;
 
     match event {
-      PlatformEvent::DisplaySettingsChanged => {
-        handle_display_settings_changed(state, config)
+      PlatformEvent::Display(event) => {
+        handle_display_settings_changed(event, state, config)
       }
       PlatformEvent::Keybinding(keybinding_event) => {
         // Find the keybinding config that matches this keybinding.
