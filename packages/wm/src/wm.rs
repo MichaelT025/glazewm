@@ -231,15 +231,21 @@ impl WindowManager {
 
       // Update the subject container in case the container type changes.
       // For example, when going from a tiling to a floating window.
-      current_subject_container =
-        if current_subject_container.is_detached() {
-          match state.container_by_id(current_subject_container.id()) {
-            Some(container) => container,
-            None => break,
-          }
-        } else {
-          current_subject_container
+      current_subject_container = if current_subject_container
+        .is_detached()
+      {
+        match state.container_by_id(current_subject_container.id()) {
+          Some(container) => container,
+          // Empty workspaces are destroyed on losing focus. Continue
+          // with the new focus, so that the remaining commands still run.
+          None if current_subject_container.is_workspace() => state
+            .focused_container()
+            .context("No subject container for command.")?,
+          None => break,
         }
+      } else {
+        current_subject_container
+      }
     }
 
     Ok(current_subject_container.id())
@@ -876,5 +882,51 @@ impl WindowManager {
         tracing::warn!("{:?}", err);
       }
     }
+  }
+}
+
+#[cfg(test)]
+mod tests {
+  use clap::Parser;
+  use wm_common::BindingModeConfig;
+
+  use super::*;
+  use crate::{
+    commands::container::set_focused_descendant, test_wm::TestWm,
+  };
+
+  #[test]
+  fn runs_remaining_commands_after_leaving_empty_workspace() {
+    let mut wm = TestWm::new(&["Window"]);
+    let empty_workspace = wm.state.workspace_by_name("2").unwrap();
+    set_focused_descendant(&empty_workspace.clone().into(), None);
+
+    wm.state.binding_modes = vec![BindingModeConfig {
+      name: "test".to_string(),
+      display_name: None,
+      keybindings: Vec::new(),
+    }];
+
+    WindowManager::run_commands(
+      &vec![
+        InvokeCommand::try_parse_from([
+          "",
+          "focus",
+          "--workspace",
+          &wm.workspace.config().name,
+        ])
+        .unwrap(),
+        InvokeCommand::WmDisableBindingMode {
+          name: "test".to_string(),
+        },
+      ],
+      empty_workspace.clone().into(),
+      &mut wm.state,
+      &mut wm.config,
+    )
+    .unwrap();
+
+    assert!(empty_workspace.is_detached());
+    assert!(wm.state.binding_modes.is_empty());
   }
 }
