@@ -664,6 +664,34 @@ impl Dispatcher {
     Ok(())
   }
 
+  /// Shows an error dialog without blocking the current thread.
+  ///
+  /// Only a single dialog is shown at a time. If there's one that hasn't
+  /// been dismissed yet, then no dialog is shown.
+  pub fn show_error_dialog_async(&self, title: &str, message: &str) {
+    static IS_SHOWN: AtomicBool = AtomicBool::new(false);
+
+    if IS_SHOWN.swap(true, Ordering::SeqCst) {
+      return;
+    }
+
+    let dispatcher = self.clone();
+    let title = title.to_string();
+    let message = message.to_string();
+
+    let result = std::thread::Builder::new()
+      .name("error-dialog".to_string())
+      .spawn(move || {
+        dispatcher.show_error_dialog(&title, &message);
+        IS_SHOWN.store(false, Ordering::SeqCst);
+      });
+
+    if let Err(err) = result {
+      tracing::warn!("Failed to show error dialog: {}", err);
+      IS_SHOWN.store(false, Ordering::SeqCst);
+    }
+  }
+
   /// Shows a modal error dialog with the given title and message.
   ///
   /// Blocks the current thread until the user dismisses the dialog.
