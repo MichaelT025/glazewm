@@ -92,7 +92,7 @@ impl TilingWindow {
     state: WindowState,
     insertion_target: Option<InsertionTarget>,
   ) -> NonTilingWindow {
-    NonTilingWindow::new(
+    let window = NonTilingWindow::new(
       Some(self.id()),
       self.native().clone(),
       self.native_properties().clone(),
@@ -104,7 +104,12 @@ impl TilingWindow {
       self.has_custom_floating_placement(),
       self.done_window_rules(),
       self.active_drag(),
-    )
+    );
+
+    // The conversion doesn't show or hide the window, so it keeps its
+    // display state. A hidden window would otherwise be marked as shown.
+    window.set_display_state(self.display_state());
+    window
   }
 
   pub fn to_dto(&self) -> anyhow::Result<ContainerDto> {

@@ -232,3 +232,28 @@ fn set_non_tiling(
     }
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use wm_common::{DisplayState, FloatingStateConfig, WindowState};
+
+  use crate::{test_wm::TestWm, traits::WindowGetters};
+
+  #[test]
+  fn state_change_keeps_display_state_of_hidden_window() {
+    let mut wm = TestWm::new(&["A", "B"]);
+    wm.window("B").set_display_state(DisplayState::Hidden);
+
+    wm.set_state(
+      "B",
+      WindowState::Floating(FloatingStateConfig {
+        centered: true,
+        shown_on_top: false,
+      }),
+    );
+    assert_eq!(wm.window("B").display_state(), DisplayState::Hidden);
+
+    wm.set_state("B", WindowState::Tiling);
+    assert_eq!(wm.window("B").display_state(), DisplayState::Hidden);
+  }
+}
