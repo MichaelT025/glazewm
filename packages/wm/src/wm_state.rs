@@ -745,11 +745,18 @@ impl Drop for WmState {
 
     for window in &managed_windows {
       // Redraw windows to their intended positions. On macOS, this will
-      // unhide windows that are on other workspaces.
-      if let Ok(rect) = window.to_rect() {
-        if let Err(err) = window.native().set_frame(&rect) {
-          warn!("Failed to redraw window on cleanup: {:?}", err);
-        }
+      // unhide windows that are on other workspaces. The borders have to
+      // be included, since windows would otherwise shrink by their size.
+      let redraw_result = (|| -> anyhow::Result<()> {
+        let rect = window
+          .to_rect()?
+          .apply_delta(&window.total_border_delta()?, None);
+
+        Ok(window.native().set_frame(&rect)?)
+      })();
+
+      if let Err(err) = redraw_result {
+        warn!("Failed to redraw window on cleanup: {:?}", err);
       }
 
       // Reset any effects on Windows.
