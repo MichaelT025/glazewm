@@ -28,10 +28,12 @@ pub fn focus_in_direction(
         WindowState::Floating(_) => {
           floating_focus_target(origin_container, direction)
         }
-        WindowState::Fullscreen(_) => {
+        // A minimized window only has focus if there's no other window to
+        // focus in the workspace.
+        WindowState::Fullscreen(_) | WindowState::Minimized => {
           workspace_focus_target(origin_container, direction, state)?
         }
-        _ => None,
+        WindowState::Tiling => None,
       }
     }
     Container::Workspace(_) => {
@@ -165,4 +167,52 @@ fn workspace_focus_target(
     .or(target_workspace.map(Into::into));
 
   Ok(focus_target)
+}
+
+#[cfg(test)]
+mod tests {
+  use wm_platform::Rect;
+
+  use super::*;
+  use crate::{
+    commands::container::attach_container,
+    models::{Monitor, NonTilingWindow, Workspace},
+    test_wm::TestWm,
+  };
+
+  #[test]
+  fn focuses_other_monitor_from_minimized_window() {
+    let mut wm = TestWm::new(&[]);
+
+    let minimized_window =
+      NonTilingWindow::mock().state(WindowState::Minimized).call();
+    attach_container(
+      &minimized_window.clone().into(),
+      &wm.workspace.clone().into(),
+      None,
+    )
+    .unwrap();
+
+    let other_workspace = Workspace::mock().name("3".to_string()).call();
+    let other_monitor = Monitor::mock()
+      .bounds(Rect::from_xy(1680, 0, 1680, 1050))
+      .workspaces(vec![other_workspace.clone()])
+      .call();
+    attach_container(
+      &other_monitor.into(),
+      &wm.state.root_container.clone().into(),
+      None,
+    )
+    .unwrap();
+
+    set_focused_descendant(&minimized_window.clone().into(), None);
+    focus_in_direction(
+      &minimized_window.into(),
+      &Direction::Right,
+      &mut wm.state,
+    )
+    .unwrap();
+
+    assert_eq!(wm.state.focused_container(), Some(other_workspace.into()));
+  }
 }
