@@ -99,7 +99,7 @@ impl NonTilingWindow {
       Some(self.state())
     };
 
-    TilingWindow::new(
+    let window = TilingWindow::new(
       Some(self.id()),
       self.native().clone(),
       self.native_properties().clone(),
@@ -110,7 +110,12 @@ impl NonTilingWindow {
       gaps_config,
       self.done_window_rules(),
       self.active_drag(),
-    )
+    );
+
+    // The conversion doesn't show or hide the window, so it keeps its
+    // display state. A hidden window would otherwise be marked as shown.
+    window.set_display_state(self.display_state());
+    window
   }
 
   pub fn to_dto(&self) -> anyhow::Result<ContainerDto> {
