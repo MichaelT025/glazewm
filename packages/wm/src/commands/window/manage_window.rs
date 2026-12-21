@@ -43,6 +43,9 @@ pub fn manage_window(
     config
   ));
 
+  // The window might've received focus before it was managed.
+  state.focused_popup = None;
+
   // Set the newly added window as focus descendant. This means the window
   // rules will be run as if the window is focused.
   set_focused_descendant(&window.clone().into(), None);

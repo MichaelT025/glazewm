@@ -9,7 +9,7 @@ use wm_common::{
 };
 use wm_platform::{
   Direction, Dispatcher, Display, KeybindingViewer, NativeWindow, Point,
-  Rect,
+  Rect, WindowId,
 };
 #[cfg(target_os = "windows")]
 use wm_platform::{NativeWindowWindowsExt, OpacityValue};
@@ -57,6 +57,16 @@ pub struct WmState {
   ///
   /// Used to decide whether to override incoming focus events.
   pub unmanaged_or_minimized_timestamp: Option<Instant>,
+
+  /// Window that isn't managed by the WM (e.g. an app launcher), but that
+  /// has OS focus.
+  pub focused_popup: Option<NativeWindow>,
+
+  /// Time since `focused_popup` was closed or hidden. Reset by the next
+  /// focus event.
+  ///
+  /// Used to decide whether to override incoming focus events.
+  pub popup_closed_timestamp: Option<Instant>,
 
   /// Configs of currently enabled binding modes.
   pub binding_modes: Vec<BindingModeConfig>,
@@ -111,6 +121,8 @@ impl WmState {
       prev_effects_window: None,
       recent_workspace_name: None,
       unmanaged_or_minimized_timestamp: None,
+      focused_popup: None,
+      popup_closed_timestamp: None,
       binding_modes: Vec::new(),
       keybinding_viewer: KeybindingViewer::new(),
       ignored_windows: Vec::new(),
@@ -605,6 +617,17 @@ impl WmState {
   /// a workspace without any descendant windows.
   pub fn focused_container(&self) -> Option<Container> {
     self.root_container.descendant_focus_order().next()
+  }
+
+  /// Keeps track of when the focused popup is closed or hidden.
+  pub fn handle_popup_closed(&mut self, window_id: WindowId) {
+    if self
+      .focused_popup
+      .take_if(|popup| popup.id() == window_id)
+      .is_some()
+    {
+      self.popup_closed_timestamp = Some(Instant::now());
+    }
   }
 
   /// Emits a WM event through an MSPC channel.

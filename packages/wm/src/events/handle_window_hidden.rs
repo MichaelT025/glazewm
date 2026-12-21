@@ -34,6 +34,8 @@ pub fn handle_window_hidden(
     {
       unmanage_window(window, state)?;
     }
+  } else if !native_window.is_visible().unwrap_or(false) {
+    state.handle_popup_closed(native_window.id());
   }
 
   Ok(())
