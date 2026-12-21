@@ -1,3 +1,6 @@
+#[cfg(target_os = "windows")]
+use std::time::Duration;
+
 #[cfg(target_os = "macos")]
 use objc2_application_services::AXUIElement;
 #[cfg(target_os = "macos")]
@@ -246,9 +249,21 @@ pub trait NativeWindowWindowsExt {
     flags: SET_WINDOW_POS_FLAGS,
   ) -> crate::Result<()>;
 
+  /// Whether the window's thread is currently processing messages.
+  ///
+  /// Blocks for up to `timeout` if the window is unresponsive.
+  ///
+  /// # Platform-specific
+  ///
+  /// This method is only available on Windows.
+  fn is_responsive(&self, timeout: Duration) -> bool;
+
   /// Adds this window's reposition to a [`WindowPosBatch`] transaction
   /// instead of executing it immediately. All batched repositions land
   /// atomically (same compositor frame) when the batch is committed.
+  ///
+  /// Committing blocks until the window has processed the reposition, so
+  /// check [`NativeWindowWindowsExt::is_responsive`] beforehand.
   ///
   /// # Platform-specific
   ///
@@ -428,6 +443,10 @@ impl NativeWindowWindowsExt for NativeWindow {
     flags: SET_WINDOW_POS_FLAGS,
   ) -> crate::Result<()> {
     self.inner.set_window_pos(z_order, rect, flags)
+  }
+
+  fn is_responsive(&self, timeout: Duration) -> bool {
+    self.inner.is_responsive(timeout)
   }
 
   fn defer_window_pos(

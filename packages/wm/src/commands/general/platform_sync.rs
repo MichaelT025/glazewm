@@ -402,61 +402,94 @@ fn redraw_containers(
 /// behavior to before batching existed. Two or more entries commit
 /// atomically so exchanged rects land in the same compositor frame. On
 /// any batch failure, falls back to individual repositions.
+///
+/// Committing the batch waits for every window in it, so windows that
+/// aren't responding take the individual (async) path. The WM would
+/// otherwise freeze together with the window.
 #[cfg(target_os = "windows")]
 fn flush_deferred_repositions(
   entries: &[(WindowContainer, Rect, WindowZOrder)],
   config: &UserConfig,
 ) {
+  use std::time::Duration;
+
   use wm_platform::{
     WindowPosBatch, SWP_ASYNCWINDOWPOS, SWP_FRAMECHANGED, SWP_NOACTIVATE,
     SWP_NOCOPYBITS, SWP_NOSENDCHANGING,
   };
 
+  /// How long to wait for a window to respond. Responsive windows
+  /// typically answer in well under a millisecond.
+  const RESPONSE_TIMEOUT: Duration = Duration::from_millis(20);
+
   if entries.is_empty() {
     return;
   }
 
-  let flags = SWP_NOACTIVATE
-    | SWP_NOCOPYBITS
-    | SWP_NOSENDCHANGING
-    | SWP_FRAMECHANGED;
+  // `DeferWindowPos` rejects `SWP_NOSENDCHANGING` as an invalid parameter.
+  let batch_flags = SWP_NOACTIVATE | SWP_NOCOPYBITS | SWP_FRAMECHANGED;
+  let individual_flags =
+    batch_flags | SWP_NOSENDCHANGING | SWP_ASYNCWINDOWPOS;
 
   let individual =
     |window: &WindowContainer, rect: &Rect, z_order: &WindowZOrder| {
-      if let Err(err) = window.native().set_window_pos(
-        z_order,
-        rect,
-        flags | SWP_ASYNCWINDOWPOS,
-      ) {
+      if let Err(err) =
+        window
+          .native()
+          .set_window_pos(z_order, rect, individual_flags)
+      {
         tracing::warn!("Failed to set window position: {}", err);
       }
     };
 
-  if entries.len() == 1 {
-    let (window, rect, z_order) = &entries[0];
+  // Checking for responsiveness is only needed when batching.
+  let (batched, unbatched): (Vec<_>, Vec<_>) =
+    entries.iter().partition(|(window, _, _)| {
+      entries.len() > 1 && window.native().is_responsive(RESPONSE_TIMEOUT)
+    });
+
+  for (window, rect, z_order) in unbatched {
     individual(window, rect, z_order);
-  } else {
+  }
+
+  if let [(window, rect, z_order)] = batched.as_slice() {
+    individual(window, rect, z_order);
+  } else if !batched.is_empty() {
     let atomic = (|| -> anyhow::Result<()> {
       let mut batch = WindowPosBatch::begin(
-        i32::try_from(entries.len()).unwrap_or(i32::MAX),
+        i32::try_from(batched.len()).unwrap_or(i32::MAX),
       )?;
 
-      for (window, rect, z_order) in entries {
-        window
-          .native()
-          .defer_window_pos(&mut batch, z_order, rect, flags)?;
+      for (window, rect, z_order) in &batched {
+        window.native().defer_window_pos(
+          &mut batch,
+          z_order,
+          rect,
+          batch_flags,
+        )?;
       }
 
       batch.commit()?;
       Ok(())
     })();
 
-    if let Err(err) = atomic {
+    if let Err(err) = &atomic {
       tracing::warn!(
         "Atomic reposition batch failed ({err}); falling back to \
          individual repositions."
       );
-      for (window, rect, z_order) in entries {
+    }
+
+    for (window, rect, z_order) in &batched {
+      // Unlike individual repositions, windows can change the size that's
+      // given to them in a batch (e.g. to enforce a minimum size).
+      let is_positioned = atomic.is_ok()
+        && window
+          .native()
+          .frame_with_shadows()
+          .is_ok_and(|frame| frame == *rect);
+
+      if !is_positioned {
         individual(window, rect, z_order);
       }
     }
