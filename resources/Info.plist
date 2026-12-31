@@ -3,13 +3,13 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key>
-    <string>GlazeWM</string>
+    <string>OmaWM</string>
 
     <key>CFBundleDisplayName</key>
-    <string>GlazeWM</string>
+    <string>OmaWM</string>
 
     <key>CFBundleIdentifier</key>
-    <string>io.glzr.glazewm</string>
+    <string>io.github.michaelt025.omawm</string>
 
     <key>CFBundleVersion</key>
     <string>${VERSION}</string>
@@ -42,7 +42,7 @@
     <string>public.app-category.utilities</string>
 
     <key>NSHumanReadableCopyright</key>
-    <string>Copyright © glzr-io. All rights reserved.</string>
+    <string>Copyright © glzr-io and OmaWM contributors. Licensed under GPL-3.0.</string>
 
     <!-- Run as background/agent app (no dock icon). -->
     <key>LSUIElement</key>
@@ -50,7 +50,7 @@
 
     <!-- Description for why accessibility permissions are needed. -->
     <key>NSAccessibilityUsageDescription</key>
-    <string>GlazeWM requires accessibility permissions to manage and arrange windows.</string>
+    <string>OmaWM requires accessibility permissions to manage and arrange windows.</string>
 
     <key>LSArchitecturePriority</key>
     <array>
