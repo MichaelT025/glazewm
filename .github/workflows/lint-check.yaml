@@ -2,8 +2,15 @@ name: Lint check
 
 on:
   push:
+    branches: [main]
   pull_request:
     types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+# Cancel superseded runs for the same PR. Runs on `main` are never cancelled.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   lint-check:
@@ -11,8 +18,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # MacOS (Apple Silicon)
-          - platform: macos-latest
+          # macOS (Apple Silicon), checked from Linux. Clippy only type-checks
+          # and never links, so no macOS SDK or runner is needed.
+          - platform: ubuntu-latest
             target: aarch64-apple-darwin
           # Windows (x64)
           - platform: windows-latest
@@ -20,21 +28,39 @@ jobs:
 
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: dtolnay/rust-toolchain@21dc36fb71dd22e3317045c0c31a3f4249868b17
-        with:
-          components: clippy, rustfmt
-          targets: ${{ matrix.target }}
-          toolchain: nightly
+      # Installs the toolchain pinned in `rust-toolchain.toml`.
+      - name: Install Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustup target add ${{ matrix.target }}
 
-      - uses: swatinem/rust-cache@f0deed1e0edfc6a9be95417288c0e1099b1eeec3
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: ${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}
+          shared-key: lint-${{ matrix.target }}
 
       - name: Check formatting (rustfmt)
         run: cargo fmt --check
 
       # Clippy itself runs `cargo check`, so this will also check for compilation errors.
       - name: Check linting (clippy)
-        run: cargo clippy --all-targets --all-features -- -D warnings
+        run: cargo clippy --locked --all-targets --all-features --target ${{ matrix.target }} -- -D warnings
+
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Rust toolchain
+        shell: bash
+        run: rustup toolchain install
+
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: test-x86_64-pc-windows-msvc
+
+      # Only `wm` is tested. The `wm-macros` doctests don't compile.
+      - name: Run tests
+        run: cargo test --locked -p wm
