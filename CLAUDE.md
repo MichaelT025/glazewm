@@ -1,14 +1,14 @@
 <project_overview>
-OmaWM is a tiling window manager for Windows, written in Rust, that follows Omarchy's Hyprland config. It's a fork of GlazeWM (remote `upstream`). Binaries, install paths, the config folder (`%userprofile%\.glzr\glazewm`) and `GLAZEWM_CONFIG_PATH` still use GlazeWM's names. GlazeWM's macOS code remains but is untested. Keep it compiling, since CI lints it.
+OmaWM is a tiling window manager for Windows, written in Rust, that follows Omarchy's Hyprland config. It's a fork of GlazeWM (remote `upstream`). The config folder (`%userprofile%\.glzr\glazewm`), `GLAZEWM_CONFIG_PATH` and IPC port 6123 still use GlazeWM's names and values, so GlazeWM configs and Zebar keep working. GlazeWM's macOS code remains but is untested. Keep it compiling, since CI lints it.
 
 Crate structure:
 
-- **wm** (bin): Main application, which implements the core window management logic. Install path on Windows: `C:\Program Files\glzr.io\glazewm.exe`
-- **wm-cli** (bin, lib): CLI for interacting with the main application. Added to `$PATH` by default. Install path on Windows: `C:\Program Files\glzr.io\cli\glazewm.exe`
+- **wm** (bin): Main application, which implements the core window management logic. Binary: `omawm.exe`
+- **wm-cli** (bin, lib): CLI for interacting with the main application. Binary: `omawm-cli.exe`, shipped as `cli\omawm.exe`
 - **wm-common** (lib): Shared types, utilities, and constants used across other crates.
 - **wm-ipc-client** (lib): WebSocket client library for IPC with the main application.
 - **wm-platform** (lib): Wrappers over platform-specific APIs; other crates do not call Windows/macOS APIs directly.
-- **wm-watcher** (Windows-only) (bin): Watchdog process ensuring proper cleanup when the main application exits. Install path on Windows: `C:\Program Files\glzr.io\glazewm-watcher.exe`
+- **wm-watcher** (Windows-only) (bin): Watchdog process ensuring proper cleanup when the main application exits. Binary: `omawm-watcher.exe`
 
 </project_overview>
 

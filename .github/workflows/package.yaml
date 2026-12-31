@@ -78,7 +78,7 @@ jobs:
       - name: Create universal binaries
         run: |
           mkdir temp
-          for binary in glazewm glazewm-cli; do
+          for binary in omawm omawm-cli; do
             lipo -create \
               "target/x86_64-apple-darwin/release/$binary" \
               "target/aarch64-apple-darwin/release/$binary" \
@@ -118,7 +118,7 @@ jobs:
         env:
           APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
         run: |
-          for binary in glazewm glazewm-cli; do
+          for binary in omawm omawm-cli; do
             codesign --force --options runtime --timestamp \
               --sign "$APPLE_SIGNING_IDENTITY" \
               "temp/$binary"
@@ -146,8 +146,8 @@ jobs:
           CONTENTS_DIR="temp/GlazeWM.app/Contents"
           mkdir -p "$CONTENTS_DIR/MacOS" "$CONTENTS_DIR/Resources"
 
-          cp temp/glazewm "$CONTENTS_DIR/MacOS/"
-          cp temp/glazewm-cli "$CONTENTS_DIR/MacOS/"
+          cp temp/omawm "$CONTENTS_DIR/MacOS/"
+          cp temp/omawm-cli "$CONTENTS_DIR/MacOS/"
           cp temp/icon.icns "$CONTENTS_DIR/Resources/icon.icns"
           chmod +x "$CONTENTS_DIR/MacOS"/*
 

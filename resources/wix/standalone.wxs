@@ -55,14 +55,14 @@
 
           <!-- Add main + watcher executable. -->
           <Component Id="Custom_InstallRootFiles" Guid="73752F94-6589-4C7B-ABED-39D655A19714">
-            <File Id="Custom_RootExe" Source="$(var.EXE_DIR)/glazewm.exe" KeyPath="yes" />
-            <File Id="Custom_RootWatcherExe" Source="$(var.EXE_DIR)/glazewm-watcher.exe" />
+            <File Id="Custom_RootExe" Source="$(var.EXE_DIR)/omawm.exe" KeyPath="yes" />
+            <File Id="Custom_RootWatcherExe" Source="$(var.EXE_DIR)/omawm-watcher.exe" />
           </Component>
 
           <!-- Add CLI executable. -->
           <Directory Id="Custom_CliDir" Name="cli">
             <Component Id="Custom_InstallCliFiles" Guid="916284d8-100c-4f37-8d8c-2722b01cb3dd">
-              <File Id="Custom_CliExe" Source="$(var.EXE_DIR)/glazewm-cli.exe" Name="glazewm.exe" KeyPath="yes" />
+              <File Id="Custom_CliExe" Source="$(var.EXE_DIR)/omawm-cli.exe" Name="omawm.exe" KeyPath="yes" />
             </Component>
           </Directory>
         </Directory>
@@ -76,7 +76,7 @@
           Id="Custom_DesktopShortcut"
           Name="GlazeWM"
           Description="Launch GlazeWM"
-          Target="[INSTALLFOLDER]glazewm.exe"
+          Target="[INSTALLFOLDER]omawm.exe"
         />
 
         <RegistryValue
@@ -97,7 +97,7 @@
           Id="Custom_StartMenuShortcut"
           Name="GlazeWM"
           Description="Launch GlazeWM"
-          Target="[INSTALLFOLDER]glazewm.exe"
+          Target="[INSTALLFOLDER]omawm.exe"
         />
 
         <RegistryValue

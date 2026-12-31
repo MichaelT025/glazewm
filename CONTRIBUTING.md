@@ -70,17 +70,17 @@ Knowledge of the entire codebase should never be required to make changes. The f
 
 ### Crates
 
-OmaWM is organized into several Rust crates. The binaries still use GlazeWM's names:
+OmaWM is organized into several Rust crates:
 
 - `wm` (bin): Main application, which implements the core window management logic.
-  - Gets installed to `C:\Program Files\glzr.io\glazewm.exe`.
+  - Ships as `omawm.exe`.
 - `wm-cli` (bin/lib): CLI for interacting with the main application.
-  - Gets installed to `C:\Program Files\glzr.io\cli\glazewm.exe`. This is added to `$PATH` by default.
+  - Ships as `cli\omawm.exe`.
 - `wm-common` (lib): Shared types, utilities, and constants used across other crates.
 - `wm-ipc-client` (lib): WebSocket client library for IPC with the main application.
 - `wm-platform` (lib): Wrappers over platform-specific API's - other crates don't interact directly with the Windows and macOS API's.
 - `wm-watcher` (bin): Watchdog process that ensures proper cleanup when the main application exits.
-  - Gets installed to `C:\Program Files\glzr.io\glazewm-watcher.exe`.
+  - Ships as `omawm-watcher.exe`.
 
 ### Commands & events
 

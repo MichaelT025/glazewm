@@ -47,7 +47,9 @@ These parts of Omarchy are missing:
 
 ## Installation
 
-OmaWM has no releases yet. To try it, build it from source with [Rust](https://rustup.rs/):
+Download `OmaWM-<version>-x64.zip` from the [latest release](https://github.com/MichaelT025/glazewm/releases) and extract it to a folder such as `%localappdata%\Programs\OmaWM`. Run `omawm.exe`, then turn on "Run on system startup" in its tray menu if you want it to start when you sign in. Exit GlazeWM first if it's running, since only one window manager can run at a time. The release isn't code-signed, so Windows SmartScreen may warn you the first time you run it.
+
+To build it from source instead, use [Rust](https://rustup.rs/):
 
 ```sh
 git clone https://github.com/MichaelT025/glazewm.git omawm
@@ -55,9 +57,9 @@ cd omawm
 cargo build --locked --release --workspace
 ```
 
-Then run `target\release\glazewm.exe`. Exit GlazeWM first if it's running, since only one window manager can run at a time.
+Then run `target\release\omawm.exe`.
 
-The executables, config folder and environment variable still use GlazeWM's names. They're `glazewm.exe`, `%userprofile%\.glzr\glazewm\config.yaml` and `GLAZEWM_CONFIG_PATH`. So far, the rename to OmaWM covers the docs.
+The config folder, environment variable and IPC port still use GlazeWM's names and values: `%userprofile%\.glzr\glazewm\config.yaml`, `GLAZEWM_CONFIG_PATH` and port 6123. An existing GlazeWM config keeps working, and so does Zebar.
 
 OmaWM is developed and tested on Windows only. GlazeWM's macOS support is still in the code, but OmaWM's features aren't tested there, and dragging windows with a modifier key doesn't work on macOS.
 
@@ -72,7 +74,7 @@ The [default config](resources/assets/sample-config.yaml) file is generated at `
 To use a different config file location, launch the OmaWM executable with the CLI argument `--config="..."`, like so:
 
 ```sh
-./glazewm.exe start --config="C:\<PATH_TO_CONFIG>\config.yaml"
+./omawm.exe start --config="C:\<PATH_TO_CONFIG>\config.yaml"
 ```
 
 Or pass a value for the `GLAZEWM_CONFIG_PATH` environment variable:
