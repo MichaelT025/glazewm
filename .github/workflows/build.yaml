@@ -58,6 +58,7 @@ jobs:
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
   build:
+    name: build (${{ matrix.target }})
     needs: targets
     strategy:
       fail-fast: false
