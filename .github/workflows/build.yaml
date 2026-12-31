@@ -23,30 +23,45 @@ on:
     inputs: *inputs
 
 jobs:
+  # Lists the targets to build. `exclude` can't drop entries that only
+  # exist in `include`, so the matrix is built here.
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        env:
+          BUILD_MACOS: ${{ inputs.build_macos }}
+        run: |
+          windows_bins='["omawm.exe", "omawm-cli.exe", "omawm-watcher.exe"]'
+          macos_bins='["omawm", "omawm-cli"]'
+
+          matrix=$(jq -cn \
+            --argjson build_macos "$BUILD_MACOS" \
+            --argjson windows_bins "$windows_bins" \
+            --argjson macos_bins "$macos_bins" '
+            [
+              # 64-bit Windows (Intel & AMD)
+              { platform: "windows-latest", target: "x86_64-pc-windows-msvc", binaries: $windows_bins },
+              # 64-bit Windows (ARM)
+              { platform: "windows-latest", target: "aarch64-pc-windows-msvc", binaries: $windows_bins }
+            ]
+            + if $build_macos then [
+              # MacOS (Intel)
+              { platform: "macos-latest", target: "x86_64-apple-darwin", binaries: $macos_bins },
+              # MacOS (Apple Silicon)
+              { platform: "macos-latest", target: "aarch64-apple-darwin", binaries: $macos_bins }
+            ] else [] end
+            | { include: . }')
+
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: targets
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # MacOS (Intel)
-          - platform: macos-latest
-            target: x86_64-apple-darwin
-            binaries: omawm omawm-cli
-          # MacOS (Apple Silicon)
-          - platform: macos-latest
-            target: aarch64-apple-darwin
-            binaries: omawm omawm-cli
-          # 64-bit Windows (Intel & AMD)
-          - platform: windows-latest
-            target: x86_64-pc-windows-msvc
-            binaries: omawm.exe omawm-cli.exe omawm-watcher.exe
-          # 64-bit Windows (ARM)
-          - platform: windows-latest
-            target: aarch64-pc-windows-msvc
-            binaries: omawm.exe omawm-cli.exe omawm-watcher.exe
-        exclude:
-          # Drop the macOS targets when they aren't wanted.
-          - platform: ${{ !inputs.build_macos && 'macos-latest' || 'none' }}
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
 
     runs-on: ${{ matrix.platform }}
     steps:
@@ -75,7 +90,7 @@ jobs:
 
       - name: Create upload directory
         env:
-          BINARIES: ${{ matrix.binaries }}
+          BINARIES: ${{ join(matrix.binaries, ' ') }}
         shell: bash
         run: |
           SOURCE_DIR="target/${{ matrix.target }}/release"
