@@ -113,7 +113,7 @@
     <Component Id="Custom_AddPathEnv" Guid="5195DB38-8D9A-43E8-A5C7-1556861A8F12" KeyPath="yes">
       <Environment
         Id="Custom_PathEnv"
-        Value="[INSTALLFOLDER]\cli"
+        Value="[INSTALLFOLDER]cli"
         Name="PATH"
         Permanent="no"
         Part="first"
