@@ -182,7 +182,10 @@ impl KeyboardHook {
       is_keypress,
     };
 
-    let is_win_down = key_event.is_key_down(Key::Win);
+    // Windows opens the start menu or the focused app's menu bar when the
+    // Windows or Alt key is released with no other key in between.
+    let is_menu_key_down =
+      key_event.is_key_down(Key::Win) || key_event.is_key_down(Key::Alt);
 
     let should_intercept = HOOK.with(|state| {
       if let Some(callback) = state.take() {
@@ -195,9 +198,10 @@ impl KeyboardHook {
     });
 
     if should_intercept {
-      if is_win_down {
-        // Windows would otherwise open the start menu on release of the
-        // Windows key.
+      // The intercepted key press is the only key between the press and
+      // release of the Windows or Alt key, so a different one is sent.
+      // Key releases are intercepted too, but one key is enough.
+      if is_menu_key_down && is_keypress {
         Self::press_unassigned_key();
       }
 
