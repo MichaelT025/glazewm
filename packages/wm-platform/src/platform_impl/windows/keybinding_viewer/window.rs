@@ -338,7 +338,7 @@ fn create_window(rect: &Rect) -> crate::Result<HWND> {
     CreateWindowExW(
       WS_EX_TOOLWINDOW | WS_EX_TOPMOST,
       CLASS_NAME,
-      w!("GlazeWM keybindings"),
+      w!("OmaWM keybindings"),
       WS_POPUP,
       rect.x(),
       rect.y(),

@@ -9,9 +9,9 @@ fn main() {
   // Set language to English (US).
   res.set_language(0x0409);
 
-  res.set("OriginalFilename", "glazewm.exe");
-  res.set("ProductName", "GlazeWM CLI");
-  res.set("FileDescription", "GlazeWM CLI");
+  res.set("OriginalFilename", "omawm.exe");
+  res.set("ProductName", "OmaWM CLI");
+  res.set("FileDescription", "OmaWM CLI");
 
   let version_parts = env!("VERSION_NUMBER")
     .split('.')
