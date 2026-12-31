@@ -1,20 +1,16 @@
-# Contributing to GlazeWM
+# Contributing to OmaWM
 
-Thanks for your interest in improving GlazeWM 💛
+OmaWM is a fork of [GlazeWM](https://github.com/glzr-io/glazewm) that brings Omarchy's Hyprland tiling to Windows. Issues and PRs go to [MichaelT025/glazewm](https://github.com/MichaelT025/glazewm), not to GlazeWM.
 
-There are fundamentally three ways to contribute:
+There are three ways to contribute:
 
-1. **Opening issues**: If you believe you've found a bug or have a feature request, open an issue to discuss it.
+1. **Opening issues**: if you've found a bug or have a feature request, open an issue to discuss it.
 
-2. **Helping triage issues**: Add supporting details and suggestions to existing issues.
+2. **Helping triage issues**: add details and suggestions to existing issues.
 
-3. **Submitting PRs**: Submit a PR that fixes a bug or implements a feature.
-
-The [#glazewm-dev channel ⚡](https://discord.com/invite/ud6z3qjRvM) is also available for any concerns not covered in this guide, please join us!
+3. **Submitting PRs**: submit a PR that fixes a bug or implements a feature. A PR doesn't need a matching issue.
 
 ## Pull requests & dev workflow
-
-For PRs, a good place to start are the issues marked as [`good first issue`](https://github.com/glzr-io/glazewm/issues?q=is%3Aissue+is%3Aopen+label%3A%22good+first+issue%22) or [`help wanted`](https://github.com/glzr-io/glazewm/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22). PR's don't have a requirement to have a corresponding issue, but if there is one already, please drop a comment in the issue and we can assign it to you.
 
 ### Setup
 
@@ -32,7 +28,31 @@ If not already installed, [install Rust](https://rustup.rs/), then run:
 cargo build && cargo run
 ```
 
-After making your changes, push to your fork and [submit a pull request](https://github.com/glzr-io/zebar/pulls) against the `main` branch. Please try to address only a single feature or fix in the PR so that it's easy to review.
+Exit GlazeWM or any other running build first, since only one window manager can run at a time.
+
+Before opening a PR, run the same checks as CI:
+
+```shell
+cargo fmt --check
+cargo clippy --all-targets --all-features -- -D warnings
+cargo test -p wm
+```
+
+CI also runs clippy for macOS. To run it on Windows, add the target with `rustup target add aarch64-apple-darwin`, then run `cargo clippy --target aarch64-apple-darwin --all-targets --all-features -- -D warnings`.
+
+PR titles follow [Conventional Commits](https://www.conventionalcommits.org), such as `fix: keep window size when minimizing`. Push to your fork and open a pull request against the `main` branch of MichaelT025/glazewm. Keep each PR to a single feature or fix so it's easy to review.
+
+### Fixes from GlazeWM
+
+To bring in changes from GlazeWM, add it as the `upstream` remote and merge its `main`:
+
+```shell
+git remote add upstream https://github.com/glzr-io/glazewm.git
+git fetch upstream
+git merge upstream/main
+```
+
+A fix to code that OmaWM shares with GlazeWM may also be useful to GlazeWM. Open it there separately, after checking their [contributing guide](https://github.com/glzr-io/glazewm/blob/main/CONTRIBUTING.md).
 
 ### Tips
 
@@ -50,7 +70,7 @@ Knowledge of the entire codebase should never be required to make changes. The f
 
 ### Crates
 
-GlazeWM is organized into several Rust crates:
+OmaWM is organized into several Rust crates. The binaries still use GlazeWM's names:
 
 - `wm` (bin): Main application, which implements the core window management logic.
   - Gets installed to `C:\Program Files\glzr.io\glazewm.exe`.
@@ -64,16 +84,16 @@ GlazeWM is organized into several Rust crates:
 
 ### Commands & events
 
-GlazeWM uses a command-event architecture. The state of the WM (stored in [`WmState`](https://github.com/glzr-io/glazewm/blob/main/packages/wm/src/wm_state.rs)) is modified via [commands](https://github.com/glzr-io/glazewm/tree/main/packages/wm/src/commands) and [events](https://github.com/glzr-io/glazewm/tree/main/packages/wm/src/events).
+OmaWM uses a command-event architecture. The state of the WM (stored in [`WmState`](packages/wm/src/wm_state.rs)) is modified via [commands](packages/wm/src/commands) and [events](packages/wm/src/events).
 
 - Commands are run as a result of keybindings, IPC calls, the CLI (which calls IPC internally), or by being called from another command. Most commands are just for internal use and might not have a public-facing API.
 - Events arise from the Windows platform (e.g. a window being created, destroyed, focused, etc.). Each of these events have a handler that then modifies the WM state.
 
-Commands and events are processed in a loop in [`start_wm`](https://github.com/glzr-io/glazewm/blob/main/packages/wm/src/main.rs#L68).
+Commands and events are processed in a loop in `start_wm` in [`main.rs`](packages/wm/src/main.rs).
 
 ## Container tree
 
-Windows in GlazeWM are organized within a tree hierarchy with the following "container" types:
+Windows in OmaWM are organized within a tree hierarchy with the following "container" types:
 
 - Root
 - Monitors (physical displays)
