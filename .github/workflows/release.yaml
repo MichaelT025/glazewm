@@ -5,6 +5,7 @@ on:
     inputs:
       version_number:
         type: string
+        required: true
         description: Version number to use for the build (e.g. `1.0.0`).
 
 permissions:
@@ -24,35 +25,40 @@ jobs:
     needs: package
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Download installers
+      - name: Download packages
         uses: actions/download-artifact@v8
         with:
           pattern: package-*
           merge-multiple: true
 
-      - name: Rename installers
+      # Installers aren't attached until they have their own identity. With
+      # GlazeWM's upgrade codes they would replace a GlazeWM install.
+      - name: Rename packages
         env:
-          # Add a `v` prefix to the version number.
-          VERSION: v${{ inputs.version_number }}
+          VERSION: ${{ inputs.version_number }}
         run: |
-          mv installer-universal.exe "glazewm-$VERSION.exe"
-          mv installer-arm64.msi "standalone-glazewm-$VERSION-arm64.msi"
-          mv installer-x64.msi "standalone-glazewm-$VERSION-x64.msi"
-          mv installer-universal.dmg "glazewm-$VERSION.dmg"
+          if [ -f installer-universal.dmg ]; then
+            mv installer-universal.dmg "OmaWM-$VERSION-universal.dmg"
+          fi
 
       - name: Create draft release
         env:
-          # Add a `v` prefix to the version number.
-          VERSION: v${{ inputs.version_number }}
+          VERSION: ${{ inputs.version_number }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$VERSION" \
-            --title "$VERSION" \
+          assets=(
+            "./OmaWM-$VERSION-x64.zip#OmaWM $VERSION for Windows (portable, x64)"
+            "./OmaWM-$VERSION-arm64.zip#OmaWM $VERSION for Windows (portable, arm64)"
+          )
+          if [ -f "OmaWM-$VERSION-universal.dmg" ]; then
+            assets+=("./OmaWM-$VERSION-universal.dmg#OmaWM $VERSION for macOS")
+          fi
+
+          gh release create "omawm-v$VERSION" \
+            --target "$GITHUB_SHA" \
+            --title "OmaWM $VERSION" \
             --generate-notes \
             --draft \
-            "./glazewm-$VERSION.exe#$VERSION for Windows (standard)" \
-            "./standalone-glazewm-$VERSION-arm64.msi#$VERSION for Windows (standalone, arm64)" \
-            "./standalone-glazewm-$VERSION-x64.msi#$VERSION for Windows (standalone, x64)" \
-            "./glazewm-$VERSION.dmg#$VERSION for macOS"
+            "${assets[@]}"
