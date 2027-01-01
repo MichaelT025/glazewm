@@ -33,12 +33,13 @@ jobs:
           pattern: package-*
           merge-multiple: true
 
-      # Installers aren't attached until they have their own identity. With
-      # GlazeWM's upgrade codes they would replace a GlazeWM install.
       - name: Rename packages
         env:
           VERSION: ${{ inputs.version_number }}
         run: |
+          mv installer-universal.exe "OmaWM-$VERSION-setup.exe"
+          mv installer-x64.msi "OmaWM-$VERSION-x64.msi"
+          mv installer-arm64.msi "OmaWM-$VERSION-arm64.msi"
           if [ -f installer-universal.dmg ]; then
             mv installer-universal.dmg "OmaWM-$VERSION-universal.dmg"
           fi
@@ -49,6 +50,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           assets=(
+            "./OmaWM-$VERSION-setup.exe#OmaWM $VERSION for Windows (installer with optional Zebar)"
+            "./OmaWM-$VERSION-x64.msi#OmaWM $VERSION for Windows (standalone MSI, x64)"
+            "./OmaWM-$VERSION-arm64.msi#OmaWM $VERSION for Windows (standalone MSI, arm64)"
             "./OmaWM-$VERSION-x64.zip#OmaWM $VERSION for Windows (portable, x64)"
             "./OmaWM-$VERSION-arm64.zip#OmaWM $VERSION for Windows (portable, arm64)"
           )
