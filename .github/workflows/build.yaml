@@ -2,47 +2,82 @@ name: Build
 
 on:
   workflow_call:
-    inputs:
+    inputs: &inputs
       enable_ui_access:
         type: boolean
         default: false
-        description: (Windows only) Enable UIAccess in the application manifest.
+        description: (Windows only) Enable UIAccess in the application manifest. Windows only starts a UIAccess executable that is signed and installed in a secure location.
+      build_macos:
+        type: boolean
+        default: true
+        description: Build the macOS targets.
+      artifact_prefix:
+        type: string
+        default: build
+        description: Prefix of the uploaded artifact names (`<prefix>-<target>`).
       version_number:
         type: string
         default: 0.0.0
         description: Version number to use for the build.
+  workflow_dispatch:
+    inputs: *inputs
 
 jobs:
+  # Lists the targets to build. `exclude` can't drop entries that only
+  # exist in `include`, so the matrix is built here.
+  targets:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        env:
+          BUILD_MACOS: ${{ inputs.build_macos }}
+        run: |
+          windows_bins='["omawm.exe", "omawm-cli.exe", "omawm-watcher.exe"]'
+          macos_bins='["omawm", "omawm-cli"]'
+
+          matrix=$(jq -cn \
+            --argjson build_macos "$BUILD_MACOS" \
+            --argjson windows_bins "$windows_bins" \
+            --argjson macos_bins "$macos_bins" '
+            [
+              # 64-bit Windows (Intel & AMD)
+              { platform: "windows-latest", target: "x86_64-pc-windows-msvc", binaries: $windows_bins },
+              # 64-bit Windows (ARM)
+              { platform: "windows-latest", target: "aarch64-pc-windows-msvc", binaries: $windows_bins }
+            ]
+            + if $build_macos then [
+              # MacOS (Intel)
+              { platform: "macos-latest", target: "x86_64-apple-darwin", binaries: $macos_bins },
+              # MacOS (Apple Silicon)
+              { platform: "macos-latest", target: "aarch64-apple-darwin", binaries: $macos_bins }
+            ] else [] end
+            | { include: . }')
+
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
   build:
+    name: build (${{ matrix.target }})
+    needs: targets
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # MacOS (Intel)
-          - platform: macos-latest
-            target: x86_64-apple-darwin
-          # MacOS (Apple Silicon)
-          - platform: macos-latest
-            target: aarch64-apple-darwin
-          # 64-bit Windows (Intel & AMD)
-          - platform: windows-latest
-            target: x86_64-pc-windows-msvc
-          # 64-bit Windows (ARM)
-          - platform: windows-latest
-            target: aarch64-pc-windows-msvc
+      matrix: ${{ fromJSON(needs.targets.outputs.matrix) }}
 
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: dtolnay/rust-toolchain@21dc36fb71dd22e3317045c0c31a3f4249868b17
-        with:
-          targets: ${{ matrix.target }}
-          toolchain: nightly
+      # Installs the toolchain pinned in `rust-toolchain.toml`.
+      - name: Install Rust toolchain
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustup target add ${{ matrix.target }}
 
-      - uses: swatinem/rust-cache@f0deed1e0edfc6a9be95417288c0e1099b1eeec3
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          shared-key: ${{ matrix.target }}-${{ hashFiles('Cargo.lock') }}
+          shared-key: build-${{ matrix.target }}-${{ inputs.enable_ui_access && 'ui-access' || 'default' }}
 
       - name: Build for ${{ matrix.target }}
         env:
@@ -55,19 +90,29 @@ jobs:
         run: cargo build --locked --release --target ${{ matrix.target }} $SCOPE $FEATURES
 
       - name: Create upload directory
+        env:
+          BINARIES: ${{ join(matrix.binaries, ' ') }}
         shell: bash
         run: |
           SOURCE_DIR="target/${{ matrix.target }}/release"
           UPLOAD_DIR="temp/$SOURCE_DIR"
           mkdir -p "$UPLOAD_DIR"
 
-          # Move build artifacts. Suppress errors for missing platform-specific binaries.
-          mv "$SOURCE_DIR"/glazewm{,-cli} \
-            "$SOURCE_DIR"/glazewm{,-cli,-watcher}.exe \
-            "$UPLOAD_DIR/" 2>/dev/null || true
+          missing=0
+          for binary in $BINARIES; do
+            if [ ! -f "$SOURCE_DIR/$binary" ]; then
+              echo "::error::Expected binary '$SOURCE_DIR/$binary' was not built."
+              missing=1
+            fi
+          done
+          [ "$missing" -eq 0 ] || exit 1
 
-      - uses: actions/upload-artifact@v6
+          for binary in $BINARIES; do
+            mv "$SOURCE_DIR/$binary" "$UPLOAD_DIR/"
+          done
+
+      - uses: actions/upload-artifact@v7
         with:
           if-no-files-found: error
-          name: build-${{ matrix.target }}
+          name: ${{ inputs.artifact_prefix }}-${{ matrix.target }}
           path: temp

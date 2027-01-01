@@ -1,2 +1,6 @@
+# Pinned so that new nightly lints can't break CI without a code change.
+# Bump the date deliberately and fix any new warnings in the same PR.
 [toolchain]
-channel = "nightly"
+channel = "nightly-2026-12-29"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

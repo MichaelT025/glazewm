@@ -15,25 +15,102 @@ on:
         description: Version number to use for the build (e.g. `1.0.0`).
 
 jobs:
+  # Secrets can't be used in `if` conditions or reusable workflow inputs, so
+  # this job reports which signing secrets are present.
+  signing:
+    runs-on: ubuntu-latest
+    outputs:
+      windows: ${{ steps.check.outputs.windows }}
+      macos: ${{ steps.check.outputs.macos }}
+    steps:
+      - id: check
+        env:
+          AZ_VAULT_URL: ${{ secrets.AZ_VAULT_URL }}
+          AZ_CERT_NAME: ${{ secrets.AZ_CERT_NAME }}
+          AZ_CLIENT_ID: ${{ secrets.AZ_CLIENT_ID }}
+          AZ_CLIENT_SECRET: ${{ secrets.AZ_CLIENT_SECRET }}
+          AZ_TENANT_ID: ${{ secrets.AZ_TENANT_ID }}
+          RFC3161_TIMESTAMP_URL: ${{ vars.RFC3161_TIMESTAMP_URL }}
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_ID_PASSWORD: ${{ secrets.APPLE_ID_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          # Prints "true" if all named variables are non-empty. Lists the
+          # missing ones otherwise.
+          all_set() {
+            local missing=()
+            for name in "$@"; do
+              [ -n "${!name}" ] || missing+=("$name")
+            done
+            if [ ${#missing[@]} -eq 0 ]; then
+              echo true
+            else
+              echo "Missing: ${missing[*]}" >&2
+              echo false
+            fi
+          }
+
+          windows=$(all_set AZ_VAULT_URL AZ_CERT_NAME AZ_CLIENT_ID AZ_CLIENT_SECRET AZ_TENANT_ID RFC3161_TIMESTAMP_URL)
+          macos=$(all_set APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_ID_PASSWORD APPLE_TEAM_ID)
+
+          echo "windows=$windows" >> "$GITHUB_OUTPUT"
+          echo "macos=$macos" >> "$GITHUB_OUTPUT"
+
+          {
+            echo "### Signing"
+            echo "- Windows: $windows (installers use UIAccess only when signed)"
+            echo "- macOS: $macos (the macOS package is skipped when false)"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Executables without UIAccess, for the portable zips, unsigned installers
+  # and macOS.
   build:
+    needs: signing
+    uses: ./.github/workflows/build.yaml
+    with:
+      enable_ui_access: false
+      build_macos: ${{ needs.signing.outputs.macos == 'true' }}
+      version_number: ${{ inputs.version_number }}
+
+  # Windows executables with UIAccess, for signed installers. Windows refuses
+  # to start an unsigned UIAccess executable.
+  build-ui-access:
+    needs: signing
+    if: needs.signing.outputs.windows == 'true'
     uses: ./.github/workflows/build.yaml
     with:
       enable_ui_access: true
+      build_macos: false
+      artifact_prefix: ui-access-build
       version_number: ${{ inputs.version_number }}
 
   package-windows:
-    needs: build
+    needs: [signing, build, build-ui-access]
+    # Run when `build-ui-access` was skipped because signing is disabled.
+    if: ${{ !cancelled() && needs.build.result == 'success' && (needs.build-ui-access.result == 'success' || needs.build-ui-access.result == 'skipped') }}
     runs-on: windows-latest
     env:
       VERSION: ${{ inputs.version_number }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
-          pattern: build-*
+          pattern: build-*-windows-msvc
           merge-multiple: true
+
+      # `package.ps1` expects these in `ui-access/target/`.
+      - name: Download UIAccess build artifacts
+        if: needs.signing.outputs.windows == 'true'
+        uses: actions/download-artifact@v8
+        with:
+          pattern: ui-access-build-*
+          merge-multiple: true
+          path: ui-access
 
       - name: Install WiX and its extensions
         run: |
@@ -52,27 +129,34 @@ jobs:
           AZ_CLIENT_SECRET: ${{ secrets.AZ_CLIENT_SECRET }}
           AZ_TENANT_ID: ${{ secrets.AZ_TENANT_ID }}
           RFC3161_TIMESTAMP_URL: ${{ vars.RFC3161_TIMESTAMP_URL }}
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           ./resources/scripts/package.ps1 -VersionNumber $env:VERSION
 
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: package-windows
           if-no-files-found: error
-          path: out/installer-*
+          path: |
+            out/OmaWM-*.zip
+            out/installer-*.msi
+            out/installer-universal.exe
 
+  # OmaWM doesn't ship macOS builds yet. Skipped unless all Apple secrets are
+  # set.
   package-macos:
-    needs: build
+    needs: [signing, build]
+    if: needs.signing.outputs.macos == 'true'
     runs-on: macos-latest
     env:
       VERSION: ${{ inputs.version_number }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Download build artifacts
         uses: actions/download-artifact@v8
         with:
-          pattern: build-*
+          pattern: build-*-apple-darwin
           merge-multiple: true
 
       - name: Create universal binaries
@@ -143,7 +227,7 @@ jobs:
 
       - name: Create app bundle
         run: |
-          CONTENTS_DIR="temp/GlazeWM.app/Contents"
+          CONTENTS_DIR="temp/OmaWM.app/Contents"
           mkdir -p "$CONTENTS_DIR/MacOS" "$CONTENTS_DIR/Resources"
 
           cp temp/omawm "$CONTENTS_DIR/MacOS/"
@@ -162,20 +246,20 @@ jobs:
         run: |
           codesign --force --options runtime --timestamp \
             --sign "$APPLE_SIGNING_IDENTITY" \
-            temp/GlazeWM.app
-          codesign --verify --verbose=2 --deep --strict temp/GlazeWM.app
+            temp/OmaWM.app
+          codesign --verify --verbose=2 --deep --strict temp/OmaWM.app
 
       - name: Create DMG
         run: |
           DMG_DIR="temp/dmg-contents"
           mkdir -p $DMG_DIR
-          cp -R temp/GlazeWM.app $DMG_DIR/
+          cp -R temp/OmaWM.app $DMG_DIR/
 
           # Create a symbolic link to `/Applications` folder.
           ln -s /Applications $DMG_DIR/Applications
 
           # Create the DMG.
-          hdiutil create -volname GlazeWM \
+          hdiutil create -volname OmaWM \
             -srcfolder $DMG_DIR \
             -ov -format UDZO \
             installer-universal.dmg
@@ -205,7 +289,7 @@ jobs:
           xcrun stapler staple installer-universal.dmg
 
       - name: Upload DMG
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: package-macos
           if-no-files-found: error
